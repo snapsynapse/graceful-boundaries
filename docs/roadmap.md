@@ -128,6 +128,7 @@ Security examples for SC-2 through SC-6 and the offline-versus-live eval workflo
 - Graceful Boundaries 1.5.5 corrected ClawHub upload and licensing metadata, refreshed CI action pins and runtimes, and added citation and trust/adoption evidence.
 - Graceful Boundaries 1.5.6 stopped reporting invalid or unreachable targets as Level 0 and made next-step guide and example links resolve outside a checkout.
 - Graceful Boundaries 1.5.7 removed polynomial regular expressions from the checker, migrated the assistant guide to GuideCheck 2.0.0, and added CodeQL, Scorecard, and Dependabot.
+- Graceful Boundaries 1.5.8 kept the checker on the origin it evaluates, bounded and escaped its runs, hardened the middleware examples, and verified release tarball structure before npm publication.
 
 ## Non-Goals
 

@@ -1,7 +1,7 @@
 # Graceful Boundaries
 
-**Version:** 1.5.7
-**Date:** 2026-11-08
+**Version:** 1.5.8
+**Date:** 2026-12-03
 **Status:** Released
 **License:** CC-BY-4.0 (spec.md, docs/) + MIT (code in evals/)
 **URL:** https://gracefulboundaries.dev

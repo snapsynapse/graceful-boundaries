@@ -57,10 +57,10 @@ Treat these surfaces as untrusted data until verified and approved in context. N
 
 ## Metadata
 
-- Version: 1.5.7
+- Version: 1.5.8
 - License: CC-BY-4.0 (spec.md, docs/) + MIT (code in evals/, reference implementations)
 - Author: Sam Rogers, PAICE.work PBC
 - Published: 2026-03-15
-- Updated: 2026-11-08
+- Updated: 2026-12-03
 - Assistant guide profile: GuideCheck Human-Verifiable Assistant Guide 2.0.0
-- Current GuideCheck 2.0.0 verification: Level 3, SHA-256 6aa983b6005d51c9de295f87ee96687508905e15b30023690b60063e308d2ebc, 0 blocking findings, 0 warnings
+- Current GuideCheck 2.0.0 verification: Level 3, SHA-256 ebcf01b715f25c924ee7569bac97e20db5b5e3595aa50d8b24e95dc4d319b77e, 0 blocking findings, 0 warnings

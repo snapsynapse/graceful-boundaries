@@ -33,13 +33,13 @@ Graceful Boundaries uses the GuideCheck Human-Verifiable Assistant Guide profile
 
 - Profile: `human-verifiable-assistant-guide`
 - Profile version: `2.0.0`
-- Guide version: `2.0.5`
+- Guide version: `2.0.6`
 - Canonical guide URL: `https://gracefulboundaries.dev/.well-known/assistant-guide.txt`
 - Repository copy: `assistant-guide.txt`
 - Recommended verifier: `https://guidecheck.org/verify`
 - Local verifier conformance: `human-verifiable-assistant-guide-verifier >=2.0.0, <3.0.0`
 
-Current local verification from December 3, 2026 (guide 2.0.5):
+Current local verification from December 3, 2026 (guide 2.0.6):
 
 ```text
 GuideCheck source: 5cfbe63 (main)
@@ -47,7 +47,7 @@ Invocation: guidecheck_cli.py verify assistant-guide.txt
 Verifier: guidecheck-reference-local 2.0.0
 Evaluated policy: 2.0.0 (content corrected-content-1, anchors 1.0.0-strict)
 Achieved level: 3
-Guide SHA-256: 6aa983b6005d51c9de295f87ee96687508905e15b30023690b60063e308d2ebc
+Guide SHA-256: ebcf01b715f25c924ee7569bac97e20db5b5e3595aa50d8b24e95dc4d319b77e
 Blocking findings: 0
 Warnings: 0
 Infos: 3 (metadata.last-reviewed.age; exec-sha256.unverified for run-unit-tests and run-live-checker)
@@ -77,6 +77,7 @@ Verification proves the guide matches the GuideCheck profile shape. It does not 
 - Guide 2.0.3 (November 8, 2026) updates only the `run-live-checker` pin after the fuzzing-driven type guards in `evals/check.js`.
 - Guide 2.0.4 (November 24, 2026) updates only the `run-live-checker` pin after `checkHtmlRefusal` replaced its quadratic `<link>` scan with a linear one in `evals/check.js`.
 - Guide 2.0.5 (December 3, 2026) updates only the `run-live-checker` pin after `evals/check.js` stopped following cross-origin redirects, bounded its requests, refused base URLs with credentials or a query string, and began escaping its human-readable and JSON output.
+- Guide 2.0.6 (December 3, 2026) applies to graceful-boundaries 1.5.8 and updates the `run-unit-tests` pin for the release's `package.json`.
 
 ## ClawHub distribution license
 

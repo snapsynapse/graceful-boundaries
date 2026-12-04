@@ -72,7 +72,7 @@ node evals/check.js https://siteline.to
 
 ## Current state
 
-- Spec version **1.5.7** (see `CHANGELOG.md`; pending work is recorded under `## Unreleased`). 1.5.x is an adoption-tooling and maintenance line with no normative spec changes since 1.3/1.4 introduced Action Boundaries and the expanded limit taxonomy.
+- Spec version **1.5.8** (see `CHANGELOG.md`; pending work is recorded under `## Unreleased`). 1.5.x is an adoption-tooling and maintenance line with no normative spec changes since 1.3/1.4 introduced Action Boundaries and the expanded limit taxonomy.
 - CI: `.github/workflows/test.yml` defines the test runtime and runs `npm test` plus the offline search contract on every push and PR. Review its immutable action pins when updating CI; consumer `@v1` semantics are documented in `RELEASE_CHECKLIST.md`.
 - npm publishing: `.github/workflows/publish.yml` publishes through npm trusted publishing (OIDC with provenance, no stored token) when a GitHub Release is published, after maintainer approval of the `npm` environment. It publishes the release's attached tarball only after it matches `SHA256SUMS` and the tagged source. Use `workflow_dispatch` with a tag to publish an existing release.
 - The repo is dual-purpose: a **spec** (`spec.md`) and an **npm-published checker** (`bin/cli.js`, `npx graceful-boundaries check <url>`), and also a **composite GitHub Action** (`action.yml`) and a **ClawHub audit skill** (`SKILL.md`).
