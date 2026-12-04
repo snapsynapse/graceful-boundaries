@@ -41,7 +41,7 @@ export default {
     }
     return gb.refuse(404, {
       error: "not_found",
-      detail: `No route matches ${url.pathname}.`,
+      detail: "No route matches that path.",
       why: "Only documented endpoints are served. See /api/limits.",
     });
   },
@@ -58,7 +58,9 @@ type = "ratelimit"
 namespace_id = "1001"
 simple = { limit = 60, period = 3600 }
 ```
-- **Fallback Map**: used automatically when no binding is passed. Best-effort only — isolates are ephemeral and per-colo. Fine for demos, not for enforcement.
+- **Fallback Map**: used automatically when no binding is passed. Best-effort only — isolates are ephemeral and per-colo. Fine for demos, not for enforcement. It is bounded: expired counters are swept once a minute and at most `maxTrackedKeys` (default 10,000) are kept, oldest dropped first.
+- **Several rules on one limit**: every rule in a limit's `limits` array is enforced. Pass an array of bindings in the same order as the rules; a rule with no binding uses the fallback Map. On refusal the response describes the rule with the longest wait.
+- **Caller identity**: callers are keyed on `CF-Connecting-IP`, which Cloudflare sets on every request to a Worker. Do not reuse this file on a runtime where a client can send that header itself.
 - **Durable Object**: for strict global counting, route `take()` through a DO keyed by caller.
 
 ## Verify

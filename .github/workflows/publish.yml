@@ -76,6 +76,15 @@ jobs:
           if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
             echo "$TARBALL ($ACTUAL) does not match release SHA256SUMS ($EXPECTED)"; exit 1
           fi
+          # npm installs a tarball by stripping the first path component of
+          # every entry, whatever that component is called, and a later entry
+          # overwrites an earlier one. The comparison below reads only
+          # unpacked/package/, so the script first requires that every entry
+          # sits under package/, has a plain name with no empty, "." or ".."
+          # segment, appears once, and is a regular file or directory.
+          # Anything else could install files this job never compared with
+          # the tag. The script is tested against crafted tarballs in CI.
+          bash scripts/verify-release-tarball.sh "release-assets/$TARBALL"
           mkdir unpacked
           tar -xzf "release-assets/$TARBALL" -C unpacked
           npm pack --dry-run --json | node -e '

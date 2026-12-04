@@ -68,5 +68,7 @@ npx graceful-boundaries check http://localhost:8000
 ## Production notes
 
 - Counters are in-memory and per-process. With multiple workers (uvicorn `--workers`, gunicorn) back `_take` with a shared store such as Redis.
-- Behind a reverse proxy, configure forwarded-IP handling so `request.client.host` reflects the caller.
+- Behind a reverse proxy, configure forwarded-IP handling so `request.client.host` reflects the caller. Without it every caller shares the proxy's address and one bucket.
+- The in-memory store is for demonstration. It is bounded: expired counters are swept once a minute and at most `max_tracked_keys` (default 10,000) are kept, with the oldest dropped first. A caller who can rotate through many addresses can therefore reset counters; enforce real limits in a shared store keyed on a network prefix.
+- Every rule in a limit's `limits` list is enforced, each as a per-caller request count over its window. On refusal the response describes the rule with the longest wait. Rule types that mean something other than a request count (cost, concurrency, dedup) need their own enforcement before you publish them.
 - Validate your bodies against the published schemas: https://gracefulboundaries.dev/schema/

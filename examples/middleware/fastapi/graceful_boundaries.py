@@ -6,8 +6,12 @@ Drop-in Level 2 conformance (Level 4 with proactive_headers=True):
   - optional RateLimit / RateLimit-Policy headers on success
 
 No dependencies beyond FastAPI itself. In-memory fixed-window counters --
-suitable for a single process. For multi-instance deployments back
-``_take`` with a shared store (Redis, etc.).
+for demonstration, and for a single process only. For real enforcement and
+for multi-instance deployments back ``_take`` with a shared store (Redis,
+etc.).
+
+Every rule in a limit's ``limits`` list is published, so every rule is
+enforced: each as a per-caller request count over its window.
 
 Spec: https://gracefulboundaries.dev/spec.md
 Schemas: https://gracefulboundaries.dev/schema/
@@ -49,31 +53,105 @@ Usage:
         return {"results": []}
 """
 
+import threading
 import time
 
 from fastapi.responses import JSONResponse
 
+SWEEP_INTERVAL_SECONDS = 60
+
 
 class GracefulBoundaries:
-    def __init__(self, service, description, limits, conformance=None, proactive_headers=False):
+    def __init__(
+        self,
+        service,
+        description,
+        limits,
+        conformance=None,
+        proactive_headers=False,
+        max_tracked_keys=10000,
+    ):
+        if not isinstance(max_tracked_keys, int) or max_tracked_keys < 1:
+            raise ValueError("max_tracked_keys must be a positive integer.")
         self.service = service
         self.description = description
         self.limits = limits
         self.conformance = conformance
         self.proactive_headers = proactive_headers
-        self._windows = {}  # bucket key -> (count, reset_at)
+        self.max_tracked_keys = max_tracked_keys
+        self._windows = {}  # bucket key -> (count, reset_at), oldest first
+        self._lock = threading.Lock()
+        self._last_sweep = None
+
+    def _make_room(self, now):
+        """Keep the counter map bounded. Call with the lock held.
+
+        Expired entries are swept at most once a minute, and at capacity the
+        oldest entry is dropped. Without this every new caller address adds
+        an entry that is never removed, and the rate limiter becomes a way to
+        exhaust memory. Dropping the oldest entry means a caller who can mint
+        unlimited addresses can reset counters: enforce real limits in a
+        shared store, keyed on a network prefix.
+        """
+        if self._last_sweep is None or now - self._last_sweep >= SWEEP_INTERVAL_SECONDS:
+            self._last_sweep = now
+            expired = [key for key, (_, reset_at) in self._windows.items() if now >= reset_at]
+            for key in expired:
+                del self._windows[key]
+        while len(self._windows) >= self.max_tracked_keys:
+            del self._windows[next(iter(self._windows))]
 
     def _take(self, bucket_key, max_requests, window_seconds):
         now = time.monotonic()
-        count, reset_at = self._windows.get(bucket_key, (0, 0.0))
-        if now >= reset_at:
-            self._windows[bucket_key] = (1, now + window_seconds)
-            return True, max_requests - 1, window_seconds
-        reset_seconds = max(1, int(reset_at - now))
-        if count >= max_requests:
-            return False, 0, reset_seconds
-        self._windows[bucket_key] = (count + 1, reset_at)
-        return True, max_requests - count - 1, reset_seconds
+        # Sync endpoints run on a thread pool; the lock keeps the
+        # read-modify-write below from losing counts.
+        with self._lock:
+            entry = self._windows.get(bucket_key)
+            if entry is None or now >= entry[1]:
+                self._windows.pop(bucket_key, None)
+                self._make_room(now)
+                self._windows[bucket_key] = (1, now + window_seconds)
+                return True, max_requests - 1, window_seconds
+            count, reset_at = entry
+            reset_seconds = max(1, int(reset_at - now))
+            if count >= max_requests:
+                return False, 0, reset_seconds
+            self._windows[bucket_key] = (count + 1, reset_at)
+            return True, max_requests - count - 1, reset_seconds
+
+    def _entry_for(self, limit_key):
+        entry = self.limits[limit_key]
+        rules = entry.get("limits") or []
+        if not rules:
+            raise ValueError(f'Limit "{limit_key}" declares no rules.')
+        for rule in rules:
+            if not rule.get("maxRequests", 0) > 0 or not rule.get("windowSeconds", 0) > 0:
+                raise ValueError(
+                    f'Limit "{limit_key}" has a rule without positive maxRequests and windowSeconds.'
+                )
+        return entry
+
+    def _take_all(self, limit_key, rules, caller):
+        """Count the request against every rule and return the governing one.
+
+        On refusal that is the rule with the longest wait, otherwise the rule
+        with the least remaining. A request refused by one rule still counts
+        against the others.
+        """
+        governing = None
+        for index, rule in enumerate(rules):
+            allowed, remaining, reset_seconds = self._take(
+                f"{limit_key}:{index}:{caller}", rule["maxRequests"], rule["windowSeconds"]
+            )
+            candidate = (allowed, remaining, reset_seconds, rule)
+            if governing is None:
+                governing = candidate
+            elif not allowed:
+                if governing[0] or reset_seconds > governing[2]:
+                    governing = candidate
+            elif governing[0] and remaining < governing[1]:
+                governing = candidate
+        return governing
 
     def limits_response(self):
         body = {"service": self.service, "description": self.description, "limits": {}}
@@ -95,12 +173,9 @@ class GracefulBoundaries:
         When proactive_headers is on, also stamps RateLimit headers onto
         request.state.gb_headers; merge them into your success response.
         """
-        entry = self.limits[limit_key]
-        rule = entry["limits"][0]
+        entry = self._entry_for(limit_key)
         client_ip = request.client.host if request.client else "unknown"
-        allowed, remaining, reset_seconds = self._take(
-            f"{limit_key}:{client_ip}", rule["maxRequests"], rule["windowSeconds"]
-        )
+        allowed, remaining, reset_seconds, rule = self._take_all(limit_key, entry["limits"], client_ip)
 
         if self.proactive_headers:
             request.state.gb_headers = {

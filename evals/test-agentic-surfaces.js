@@ -72,7 +72,7 @@ function countUnitTests() {
     .filter((file) => /^test-.*\.js$/.test(file))
     .reduce((count, file) => {
       const content = fs.readFileSync(path.join(evalsDir, file), "utf8");
-      return count + (content.match(/^\s*test\(/gm) || []).length;
+      return count + (content.match(/^\s*test(?:Async)?\(/gm) || []).length;
     }, 0);
   const limitsExamples = fs.readdirSync(path.join(repoRoot, "examples", "limits"))
     .filter((file) => file.endsWith(".json")).length;
@@ -554,6 +554,174 @@ test("every workflow pins actions to immutable SHAs and scopes write permissions
     const writes = [...content.matchAll(/^\s+([\w-]+): write\s*$/gm)].map((match) => match[1]).sort();
     assert.deepStrictEqual(writes, (WORKFLOW_WRITE_SCOPES[file] || []).slice().sort(), `${label} write scopes must match the reviewed allowlist`);
   }
+});
+
+test("publish workflow verifies the tarball's structure before extracting or comparing it", () => {
+  const workflow = readRepoFile(".github/workflows/publish.yml");
+  const verify = workflow.indexOf('bash scripts/verify-release-tarball.sh "release-assets/$TARBALL"');
+  const extract = workflow.indexOf('tar -xzf "release-assets/$TARBALL" -C unpacked');
+  const publish = workflow.indexOf("npm publish");
+  assert(verify !== -1, "publish.yml must run scripts/verify-release-tarball.sh on the release tarball");
+  assert(extract !== -1 && publish !== -1, "publish.yml must extract the tarball and publish it");
+  assert(verify < extract && extract < publish, "structure check, then extraction and comparison, then publish");
+  // The step's shell must stop on the script's failure: no `|| true`, no `set +e`.
+  assert(!/verify-release-tarball\.sh[^\n]*(\|\||;)/.test(workflow), "the verification result must not be ignored");
+  assert(!workflow.includes("set +e"), "publish.yml must not disable exit-on-error");
+});
+
+// A minimal ustar writer, so the tests can build archives no packer would.
+function tarEntry({ name, content = "", type = "0", linkname = "" }) {
+  const data = Buffer.from(content);
+  const header = Buffer.alloc(512);
+  header.write(name, 0, 100, "latin1");
+  header.write("0000644\0", 100, 8, "latin1");
+  header.write("0000000\0", 108, 8, "latin1");
+  header.write("0000000\0", 116, 8, "latin1");
+  header.write(data.length.toString(8).padStart(11, "0") + "\0", 124, 12, "latin1");
+  header.write("00000000000\0", 136, 12, "latin1");
+  header.write("        ", 148, 8, "latin1");
+  header.write(type, 156, 1, "latin1");
+  header.write(linkname, 157, 100, "latin1");
+  header.write("ustar\0" + "00", 257, 8, "latin1");
+  let sum = 0;
+  for (const byte of header) sum += byte;
+  header.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, 8, "latin1");
+  const padding = Buffer.alloc((512 - (data.length % 512)) % 512);
+  return Buffer.concat([header, data, padding]);
+}
+
+function writeTarball(file, entries) {
+  const archive = Buffer.concat([...entries.map(tarEntry), Buffer.alloc(1024)]);
+  fs.writeFileSync(file, require("node:zlib").gzipSync(archive));
+}
+
+function verifyTarball(file) {
+  return spawnSync("bash", [path.join(repoRoot, "scripts", "verify-release-tarball.sh"), file], { encoding: "utf8" });
+}
+
+const GOOD_ENTRIES = [
+  { name: "package/package.json", content: "{}" },
+  { name: "package/evals/check.js", content: "// genuine\n" },
+];
+
+test("release tarball verification accepts a plain package and rejects what npm would install unseen", () => {
+  if (process.platform === "win32") {
+    console.log("SKIP  release tarball verification needs bash and tar");
+    return;
+  }
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "gb-tarball-"));
+  try {
+    const good = path.join(dir, "good.tgz");
+    writeTarball(good, GOOD_ENTRIES);
+    const accepted = verifyTarball(good);
+    assert.strictEqual(accepted.status, 0, `a plain package must be accepted: ${accepted.stdout}${accepted.stderr}`);
+
+    const withDirectory = path.join(dir, "with-directory.tgz");
+    writeTarball(withDirectory, [{ name: "package/", type: "5" }, { name: "package/evals/", type: "5" }, ...GOOD_ENTRIES]);
+    assert.strictEqual(verifyTarball(withDirectory).status, 0, "directory entries are allowed");
+
+    const rejected = {
+      // npm strips the first path component whatever it is called, so this
+      // file would install as evals/check.js over the genuine one.
+      "a second top-level directory": [...GOOD_ENTRIES, { name: "zz/evals/check.js", content: "// planted\n" }],
+      "a file at the top level": [...GOOD_ENTRIES, { name: "package", content: "x" }],
+      "a duplicate entry": [...GOOD_ENTRIES, { name: "package/evals/check.js", content: "// planted\n" }],
+      "a symbolic link": [...GOOD_ENTRIES, { name: "package/link", type: "2", linkname: "/etc/passwd" }],
+      "a hard link": [...GOOD_ENTRIES, { name: "package/link", type: "1", linkname: "package/package.json" }],
+      "a parent-directory segment": [...GOOD_ENTRIES, { name: "package/../outside.js", content: "x" }],
+      "a current-directory segment": [...GOOD_ENTRIES, { name: "package/./evals/check.js", content: "x" }],
+      "an empty path segment": [...GOOD_ENTRIES, { name: "package//evals/check.js", content: "x" }],
+      "a backslash in a name": [...GOOD_ENTRIES, { name: "package/evals\\check.js", content: "x" }],
+      "a newline in a name": [...GOOD_ENTRIES, { name: "package/a\nzz/evals/check.js", content: "x" }],
+      "a non-ASCII name": [...GOOD_ENTRIES, { name: "package/café.js", content: "x" }],
+      "a character device": [...GOOD_ENTRIES, { name: "package/dev", type: "3" }],
+    };
+    for (const [what, entries] of Object.entries(rejected)) {
+      const file = path.join(dir, "bad.tgz");
+      writeTarball(file, entries);
+      const result = verifyTarball(file);
+      assert.strictEqual(result.status, 1, `a tarball with ${what} must be rejected, got exit ${result.status}: ${result.stdout}${result.stderr}`);
+    }
+
+    const empty = path.join(dir, "empty.tgz");
+    writeTarball(empty, []);
+    assert.notStrictEqual(verifyTarball(empty).status, 0, "an empty archive must not be accepted");
+    const notATarball = path.join(dir, "not-a-tarball.tgz");
+    fs.writeFileSync(notATarball, "not gzip");
+    assert.strictEqual(verifyTarball(notATarball).status, 2, "an unreadable archive is an error, not a pass");
+    assert.strictEqual(verifyTarball(path.join(dir, "missing.tgz")).status, 2, "a missing file is an error, not a pass");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("release tarball verification accepts what npm pack actually produces", () => {
+  if (process.platform === "win32") {
+    console.log("SKIP  release tarball verification needs bash and tar");
+    return;
+  }
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "gb-pack-"));
+  try {
+    const pack = spawnSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", dir, "--cache", path.join(dir, "cache")], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    assert.strictEqual(pack.status, 0, pack.stderr || pack.stdout || String(pack.error));
+    const tarball = path.join(dir, JSON.parse(pack.stdout)[0].filename);
+    const result = verifyTarball(tarball);
+    assert.strictEqual(result.status, 0, `the real package tarball must pass: ${result.stdout}${result.stderr}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Collect the script of every `run:` step in a workflow or action file.
+function runBlocks(yaml) {
+  const lines = yaml.split("\n");
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^(\s*)(?:- )?run:\s*(.*)$/);
+    if (!match) continue;
+    const keyIndent = match[1].length + (lines[i].trimStart().startsWith("- ") ? 2 : 0);
+    if (!/^[|>][+-]?\s*$/.test(match[2])) {
+      blocks.push(match[2]);
+      continue;
+    }
+    const body = [];
+    for (i++; i < lines.length; i++) {
+      const indent = lines[i].length - lines[i].trimStart().length;
+      if (lines[i].trim() !== "" && indent <= keyIndent) {
+        i--;
+        break;
+      }
+      body.push(lines[i]);
+    }
+    blocks.push(body.join("\n"));
+  }
+  return blocks;
+}
+
+test("no workflow or action script interpolates an expression into shell", () => {
+  // `${{ ... }}` inside a run script is substituted before the shell parses
+  // it, so any value an outsider can influence becomes shell syntax. Values
+  // reach scripts through `env:` and are read as quoted shell variables.
+  const sample = runBlocks("steps:\n  - run: echo one\n  - name: x\n    run: |\n      echo two\n      echo ${{ github.ref }}\n    env:\n      A: ${{ a }}\n");
+  assert.deepStrictEqual(sample, ["echo one", "      echo two\n      echo ${{ github.ref }}"], "the run-block reader must find single-line and block scripts and stop at the next key");
+
+  const workflowDir = path.join(repoRoot, ".github", "workflows");
+  const files = [
+    "action.yml",
+    ...fs.readdirSync(workflowDir).filter((name) => /\.ya?ml$/.test(name)).map((name) => `.github/workflows/${name}`),
+  ];
+  let scripts = 0;
+  for (const file of files) {
+    for (const script of runBlocks(readRepoFile(file))) {
+      scripts++;
+      assert(!script.includes("${{"), `${file} interpolates an expression into a run script; pass it through env instead:\n${script}`);
+    }
+  }
+  assert(scripts >= 5, `expected to find the repository's run scripts, found ${scripts}`);
+  assert(readRepoFile("action.yml").includes('"$GITHUB_ACTION_PATH/evals/check.js"'), "action.yml must locate the checker through the environment");
 });
 
 function expandPackageFiles(entries) {

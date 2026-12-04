@@ -438,6 +438,10 @@ const FUZZ_TARGETS = [
   ["isExtensionUrlSafe", (rand) => checker.isExtensionUrlSafe(fuzzString(rand, 8), ORIGIN)],
   ["isStableErrorValue", (rand) => checker.isStableErrorValue(fuzzString(rand, 6))],
   ["validateBaseUrl", (rand) => checker.validateBaseUrl(fuzzString(rand, 8))],
+  ["httpsUpgradeOf", (rand) => checker.httpsUpgradeOf(fuzzString(rand, 8))],
+  ["resolveProbeUrl", (rand) => checker.resolveProbeUrl(ORIGIN, fuzzString(rand, 8))],
+  ["sanitizeForDisplay", (rand) => checker.sanitizeForDisplay(fuzzValue(rand, 0))],
+  ["serializeReport", (rand) => checker.serializeReport(fuzzObject(rand, 0))],
 ];
 
 test(`fuzz: ${FUZZ_TARGETS.length} parsers never throw or stall on hostile input (seed ${FUZZ_SEED}, ${FUZZ_ITERATIONS} cases each)`, () => {
@@ -539,8 +543,623 @@ test(`findLinkTags matches the former <link> regex on hostile HTML (seed ${FUZZ_
   }
 });
 
+// ─── Checker network boundary: the checked service is untrusted ──
+
+const { spawnSync } = require("node:child_process");
+const path = require("node:path");
+
+const CHECK_PATH = path.join(__dirname, "check.js");
+const ESC = String.fromCharCode(0x1b);
+const CR = String.fromCharCode(0x0d);
+const LF = String.fromCharCode(0x0a);
+const RLO = String.fromCharCode(0x202e);
+
+const asyncTests = [];
+function testAsync(name, fn) {
+  asyncTests.push([name, fn]);
+}
+
+// Replace global fetch for one test and record every request made.
+async function withFetch(handler, fn) {
+  const original = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), redirect: options.redirect, hasSignal: Boolean(options.signal) });
+    return handler(new URL(url));
+  };
+  try {
+    return await fn(requests);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+function redirectTo(location, status = 302) {
+  return new Response(null, { status, headers: { location } });
+}
+
+// Run the real CLI in a child process against a stubbed fetch. `handlerSource`
+// is the source of a function (url: URL) => Response. No network is used.
+function runCheckerAgainst(handlerSource, args) {
+  const script = [
+    "const requested = [];",
+    `const handler = (${handlerSource});`,
+    "globalThis.fetch = async (url, options = {}) => {",
+    "  requested.push(String(url));",
+    "  return handler(new URL(url));",
+    "};",
+    'process.on("exit", () => process.stderr.write("@@REQUESTS@@" + JSON.stringify(requested)));',
+    `process.argv = [process.argv[0], "check.js", ...${JSON.stringify(args)}];`,
+    `require(${JSON.stringify(CHECK_PATH)}).main().catch((error) => { console.error(error); process.exit(1); });`,
+  ].join("\n");
+  const result = spawnSync(process.execPath, ["-e", script], { encoding: "utf8", timeout: 30000 });
+  const marker = result.stderr.lastIndexOf("@@REQUESTS@@");
+  assert(marker !== -1, `checker child did not report its requests: ${result.stderr}`);
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr.slice(0, marker),
+    requests: JSON.parse(result.stderr.slice(marker + "@@REQUESTS@@".length)),
+  };
+}
+
+const HOSTILE_LIMITS_HANDLER = `(url) => {
+  const ESC = String.fromCharCode(0x1b), CR = String.fromCharCode(0x0d), LF = String.fromCharCode(0x0a);
+  if (url.host !== "target.example") return new Response("internal-only-secret", { status: 200 });
+  if (url.pathname !== "/api/limits") return new Response("no", { status: 404 });
+  const rule = { type: "ip-rate", maxRequests: 1, windowSeconds: 1, description: "d" };
+  return Response.json({
+    service: "s",
+    description: "d",
+    limits: {
+      ["k" + ESC + "[2K" + CR + "::error file=a.js::forged"]: { endpoint: "/ok", method: "GET", limits: [{ ...rule, returnsCached: "no" }] },
+      userinfo: { endpoint: "@internal.example/latest/meta-data/", method: "GET", limits: [rule] },
+      suffix: { endpoint: ".attacker.example/x", method: "GET", limits: [rule] },
+      protocolRelative: { endpoint: "//attacker.example/x", method: "GET", limits: [rule] },
+      newline: { endpoint: "/x" + LF + "::warning::forged", method: "GET", limits: [rule] },
+      write: { endpoint: "/write", method: "PUT", limits: [rule] },
+    },
+  }, { headers: { "cache-control": "max-age=60" } });
+}`;
+
+test("probe URLs are built only from plain same-origin paths", () => {
+  const base = "https://target.example";
+  assert(checker.resolveProbeUrl(base, "/api/scan") === "https://target.example/api/scan");
+  assert(checker.resolveProbeUrl("https://target.example/app", "/api/scan") === "https://target.example/app/api/scan");
+  for (const endpoint of [
+    "@internal.example/latest/meta-data/",
+    ".attacker.example/x",
+    "//attacker.example/x",
+    "https://attacker.example/x",
+    "api/scan",
+    "/a\\b",
+    `/a${LF}b`,
+    "",
+    null,
+    42,
+  ]) {
+    assert(checker.resolveProbeUrl(base, endpoint) === null, `expected ${JSON.stringify(endpoint)} to be refused`);
+  }
+  // The refused forms really do leave the origin when concatenated.
+  assert(new URL(`${base}@internal.example/x`).host === "internal.example", "userinfo form must be an off-origin URL");
+  assert(new URL(`${base}.attacker.example/x`).host === "target.example.attacker.example", "suffix form must be an off-origin URL");
+});
+
+test("only endpoints declared GET or HEAD are probed", () => {
+  for (const method of ["GET", "get", " HEAD "]) assert(checker.isProbeableMethod(method), `${method} should be probeable`);
+  for (const method of ["POST", "post", "PUT", "PATCH", "DELETE", "GET, POST", "", null, undefined, 7]) {
+    assert(!checker.isProbeableMethod(method), `${JSON.stringify(method)} must not be probed`);
+  }
+});
+
+test("display sanitizer escapes control and bidi characters and bounds length", () => {
+  const hostile = `ok${ESC}[2K${CR}${LF}::error::forged${RLO}`;
+  const safe = checker.sanitizeForDisplay(hostile);
+  assert(!/[\x00-\x1f\x7f-\x9f]/.test(safe), "no C0, DEL, or C1 character may survive");
+  assert(!safe.includes(RLO), "bidi override must be escaped");
+  assert(safe === "ok\\u001b[2K\\u000d\\u000a::error::forged\\u202e", `unexpected escape form: ${safe}`);
+  assert(checker.sanitizeForDisplay("Level 2: café, 100 per hour") === "Level 2: café, 100 per hour", "ordinary text is unchanged");
+  const long = checker.sanitizeForDisplay("a".repeat(5000));
+  assert(long.length < 2100 && long.endsWith("[truncated]"), "long lines are truncated");
+});
+
+testAsync("cross-origin redirects are refused and their target is never requested", async () => {
+  for (const location of ["http://127.0.0.1:8080/latest/meta-data/", "https://www.target.example/api/limits", "//attacker.example/x"]) {
+    await withFetch(() => redirectTo(location), async (requests) => {
+      let error = null;
+      try {
+        await checker.fetchSameOrigin("https://target.example/api/limits");
+      } catch (caught) {
+        error = caught;
+      }
+      assert(error instanceof checker.CheckerRequestError, `redirect to ${location} must be refused`);
+      assert(error.code === "cross-origin-redirect", `unexpected code ${error.code}`);
+      assert(error.redirectedTo === new URL(location, "https://target.example").origin, "refusal must name the other origin");
+      assert(requests.length === 1, `only the original URL may be requested, saw ${JSON.stringify(requests)}`);
+      assert(requests[0].redirect === "manual", "fetch must not follow redirects on its own");
+      assert(requests[0].hasSignal, "every request must carry a timeout signal");
+    });
+  }
+});
+
+testAsync("same-origin redirects are followed, and redirect loops stop", async () => {
+  await withFetch(
+    (url) => (url.pathname === "/api/limits" ? redirectTo("/api/limits/") : Response.json({ ok: true })),
+    async (requests) => {
+      const response = await checker.fetchSameOrigin("https://target.example/api/limits");
+      assert(response.status === 200, "same-origin redirect should be followed");
+      nodeAssert.deepStrictEqual(requests.map((r) => r.url), ["https://target.example/api/limits", "https://target.example/api/limits/"]);
+    }
+  );
+  await withFetch(() => redirectTo("/loop"), async (requests) => {
+    let error = null;
+    try {
+      await checker.fetchSameOrigin("https://target.example/loop");
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error && error.code === "too-many-redirects", "a redirect loop must end in a refusal");
+    assert(requests.length <= 6, `redirect loop made ${requests.length} requests`);
+  });
+});
+
+testAsync("requests that start off the checked origin are never sent", async () => {
+  await withFetch(() => Response.json({}), async (requests) => {
+    let error = null;
+    try {
+      await checker.fetchSameOrigin("https://target.example@internal.example/x", { origin: "https://target.example" });
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error && error.code === "off-origin", "off-origin URL must be refused");
+    assert(requests.length === 0, "no request may be sent");
+  });
+});
+
+testAsync("response bodies over the size cap are refused", async () => {
+  const cap = checker.MAX_BODY_BYTES;
+  const declared = new Response("x", { headers: { "content-length": String(cap + 1) } });
+  const streamed = new Response(new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(256 * 1024));
+    },
+  }));
+  for (const response of [declared, streamed]) {
+    let error = null;
+    try {
+      await checker.readBodyCapped(response);
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error && error.code === "too-large", "oversized body must be refused");
+  }
+  assert((await checker.readBodyCapped(new Response("small"))) === "small", "bodies under the cap are returned");
+});
+
+test("a hostile limits document cannot steer requests or forge output", () => {
+  const run = runCheckerAgainst(HOSTILE_LIMITS_HANDLER, ["https://target.example"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  for (const url of run.requests) {
+    assert(new URL(url).origin === "https://target.example", `request left the checked origin: ${url}`);
+  }
+  assert(run.requests.some((url) => url === "https://target.example/ok"), "the legitimate endpoint should still be probed");
+  assert(!run.requests.some((url) => url.includes("/write")), "a PUT endpoint must not be probed with GET");
+
+  const printed = run.stdout + run.stderr;
+  assert(!printed.includes(ESC) && !printed.includes(CR), "escape and carriage-return bytes must not reach the output");
+  for (const line of printed.split(LF)) {
+    assert(!/^\s*::/.test(line), `no output line may start with a workflow command: ${line}`);
+  }
+  assert(run.stdout.includes("\\u001b[2K"), "the hostile key should appear in escaped form");
+  assert(run.stdout.includes("(not a same-origin path)"), "refused endpoints should be reported");
+});
+
+test("discovery that redirects to another origin gets no level and exits 3", () => {
+  const handler = `(url) => url.host === "target.example"
+    ? new Response(null, { status: 308, headers: { location: "https://www.target.example" + url.pathname } })
+    : Response.json({ service: "s", description: "d", limits: {} })`;
+  const run = runCheckerAgainst(handler, ["https://target.example", "--json", "--min-level", "2"]);
+  assert(run.status === 3, `expected exit 3, got ${run.status}: ${run.stderr}`);
+  nodeAssert.deepStrictEqual(run.requests, ["https://target.example/api/limits", "https://target.example/.well-known/limits"]);
+  const report = JSON.parse(run.stdout);
+  assert(report.conformanceLevel === null, "a redirected service must not receive a level");
+  assert(report.redirectedTo === "https://www.target.example", "report must name the origin to rerun against");
+  assert(report.notes.some((note) => note.includes("Rerun against https://www.target.example")), "report should say what to do next");
+});
+
+test("reports do not echo bytes from a non-JSON discovery response", () => {
+  const handler = `() => new Response("ami-0abc123 internal-only-secret", { status: 200 })`;
+  const run = runCheckerAgainst(handler, ["https://target.example", "--json"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  assert(!run.stdout.includes("ami-") && !run.stderr.includes("ami-"), "response bytes must not appear in the report");
+  const report = JSON.parse(run.stdout);
+  assert(report.limitsDiscovery.every((r) => r.error === "Response body is not valid JSON"), "parse failures use a fixed message");
+  assert(report.conformanceLevel === 0, "a reachable service with no valid discovery document is Level 0");
+});
+
+test("the number of probed endpoints is bounded", () => {
+  const handler = `(url) => {
+    if (url.pathname !== "/api/limits") return new Response("no", { status: 404 });
+    const limits = {};
+    for (let i = 0; i < 200; i++) {
+      limits["e" + i] = { endpoint: "/e" + i, method: "GET", limits: [{ type: "ip-rate", maxRequests: 1, windowSeconds: 1, description: "d" }] };
+    }
+    return Response.json({ service: "s", description: "d", limits });
+  }`;
+  const run = runCheckerAgainst(handler, ["https://target.example", "--json"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  const probes = run.requests.filter((url) => new URL(url).pathname.startsWith("/e"));
+  assert(probes.length === checker.MAX_PROBED_ENDPOINTS * 3, `expected ${checker.MAX_PROBED_ENDPOINTS * 3} probes, saw ${probes.length}`);
+  const report = JSON.parse(run.stdout);
+  assert(report.notes.some((note) => note.includes("probe limit")), "report should say endpoints were left unprobed");
+});
+
+// ─── Base URL, https upgrade, JSON output, timeouts ──────────────
+
+test("base URLs with credentials, a query string, or a fragment are refused", () => {
+  const withCredentials = checker.validateBaseUrl("https://admin:hunter2@target.example");
+  assert(withCredentials.ok === false, "a URL with a password must be refused");
+  assert(!withCredentials.error.includes("hunter2") && !withCredentials.error.includes("admin"), "the refusal must not repeat the credentials");
+  assert(checker.validateBaseUrl("https://admin@target.example").ok === false, "a URL with a username must be refused");
+  for (const url of ["https://target.example/?a=1", "https://target.example/app?", "https://target.example/#top", "https://target.example#"]) {
+    assert(checker.validateBaseUrl(url).ok === false, `${url} must be refused`);
+  }
+  nodeAssert.deepStrictEqual(checker.validateBaseUrl("https://target.example/app/"), { ok: true, url: "https://target.example/app" });
+
+  const run = runCheckerAgainst("() => Response.json({})", ["https://admin:hunter2@target.example"]);
+  assert(run.status === 1, `expected exit 1, got ${run.status}`);
+  assert(run.requests.length === 0, "no request may be sent for a refused URL");
+  assert(!(run.stdout + run.stderr).includes("hunter2"), "credentials must not be printed");
+});
+
+test("only a same-host http to https redirect on default ports counts as an upgrade", () => {
+  assert(checker.httpsUpgradeOf("http://target.example") === "https://target.example");
+  assert(checker.httpsUpgradeOf("http://target.example/app") === "https://target.example/app");
+  for (const url of ["https://target.example", "http://target.example:8080", "ftp://target.example", "not a url"]) {
+    assert(checker.httpsUpgradeOf(url) === null, `${url} has no https upgrade`);
+  }
+  const redirected = (origin) => [{ redirectedTo: origin }, { redirectedTo: origin }];
+  assert(checker.isHttpsUpgradeRedirect("http://target.example", redirected("https://target.example")) === true);
+  assert(checker.isHttpsUpgradeRedirect("http://target.example", redirected("https://www.target.example")) === false, "another host is not an upgrade");
+  assert(checker.isHttpsUpgradeRedirect("http://target.example", redirected("https://target.example:8443")) === false, "another port is not an upgrade");
+  assert(checker.isHttpsUpgradeRedirect("http://target.example:8080", redirected("https://target.example")) === false, "a non-default source port is not an upgrade");
+  assert(checker.isHttpsUpgradeRedirect("https://target.example", redirected("http://target.example")) === false, "a downgrade is never followed");
+  assert(
+    checker.isHttpsUpgradeRedirect("http://target.example", [{ redirectedTo: "https://target.example" }, { redirectedTo: "https://other.example" }]) === false,
+    "every discovery path must agree"
+  );
+  assert(checker.isHttpsUpgradeRedirect("http://target.example", [{ found: false }]) === false, "no redirect, no upgrade");
+});
+
+const UPGRADING_HANDLER = `(url) => {
+  if (url.protocol === "http:") {
+    return new Response(null, { status: 301, headers: { location: "https://" + url.hostname + url.pathname } });
+  }
+  if (url.pathname !== "/api/limits") return new Response("no", { status: 404 });
+  const rule = { type: "ip-rate", maxRequests: 1, windowSeconds: 1, description: "d" };
+  return Response.json(
+    { service: "s", description: "d", limits: { a: { endpoint: "/a", method: "GET", limits: [rule] } } },
+    { headers: { "cache-control": "max-age=60" } }
+  );
+}`;
+
+test("a plain-http URL that upgrades itself to https is checked on https", () => {
+  const run = runCheckerAgainst(UPGRADING_HANDLER, ["http://target.example", "--json"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  const report = JSON.parse(run.stdout);
+  assert(report.target === "https://target.example", `report must name the origin that was checked, got ${report.target}`);
+  assert(report.upgradedFrom === "http://target.example", "report must record the URL that was asked for");
+  assert(report.conformanceLevel === 2, `expected Level 2, got ${report.conformanceLevel}`);
+  for (const url of run.requests) {
+    assert(new URL(url).hostname === "target.example", `request left the checked host: ${url}`);
+  }
+  const firstHttps = run.requests.findIndex((url) => url.startsWith("https://"));
+  assert(firstHttps > 0, "discovery must be tried on http before the upgrade");
+  assert(run.requests.slice(firstHttps).every((url) => url.startsWith("https://")), "after the upgrade no request may go back to http");
+});
+
+test("an http redirect to another host or port still gets no level", () => {
+  // Each handler is written out in full: no value is spliced into source text.
+  const cases = [
+    ["https://www.target.example", `(url) => new Response(null, { status: 301, headers: { location: "https://www.target.example" + url.pathname } })`],
+    ["https://target.example:8443", `(url) => new Response(null, { status: 301, headers: { location: "https://target.example:8443" + url.pathname } })`],
+  ];
+  for (const [location, handler] of cases) {
+    const run = runCheckerAgainst(handler, ["http://target.example", "--json"]);
+    assert(run.status === 3, `redirect to ${location}: expected exit 3, got ${run.status}`);
+    assert(run.requests.every((url) => url.startsWith("http://target.example/")), `redirect to ${location} must not be followed`);
+    assert(JSON.parse(run.stdout).conformanceLevel === null, "no level may be assigned");
+  }
+});
+
+test("JSON output carries hostile strings without raw control characters and parses back intact", () => {
+  const C1_CSI = String.fromCharCode(0x9b);
+  const report = { note: `a${ESC}[2K${C1_CSI}2K${RLO}${String.fromCharCode(0x2028)}${String.fromCharCode(0x7f)}b`, plain: "café" };
+  const text = checker.serializeReport(report);
+  for (const char of text) {
+    const code = char.charCodeAt(0);
+    assert(code === 0x0a || (code >= 0x20 && code !== 0x7f && !(code >= 0x80 && code <= 0x9f)), `raw control character U+${code.toString(16)} in JSON output`);
+    assert(code !== 0x202e && code !== 0x2028, "bidi and line-separator characters must be escaped");
+  }
+  nodeAssert.deepStrictEqual(JSON.parse(text), report);
+
+  const run = runCheckerAgainst(HOSTILE_LIMITS_HANDLER, ["https://target.example", "--json"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  const printed = run.stdout + run.stderr;
+  assert(!printed.includes(ESC) && !printed.includes(CR), "escape and carriage-return bytes must not reach the output");
+  for (const line of printed.split(LF)) {
+    assert(!/^\s*::/.test(line), `no output line may start with a workflow command: ${line}`);
+  }
+  const parsed = JSON.parse(run.stdout);
+  assert(JSON.stringify(parsed).includes("forged"), "the hostile key is still present as data");
+});
+
+test("unexpected failures are printed without raw control characters", () => {
+  const lines = [];
+  const original = console.error;
+  console.error = (line) => lines.push(String(line));
+  try {
+    checker.printFatal(new Error(`boom${ESC}[2K${LF}::error::forged`));
+  } finally {
+    console.error = original;
+  }
+  assert(lines.length > 1, "a stack is printed line by line");
+  assert(lines.every((line) => !line.includes(ESC) && !line.includes(LF)), "no raw escape or newline inside a printed line");
+  assert(lines[0].includes("\\u001b[2K"), "the message appears in escaped form");
+});
+
+// AbortSignal.timeout does not keep the event loop alive. With a stubbed fetch
+// nothing else does either, so hold it open while a timeout test waits.
+async function withEventLoopHeld(fn) {
+  const hold = setTimeout(() => {}, 20000);
+  try {
+    return await fn();
+  } finally {
+    clearTimeout(hold);
+  }
+}
+
+testAsync("a request that never answers ends in a timeout instead of hanging", () => withEventLoopHeld(async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (url, options) =>
+    new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(options.signal.reason));
+    });
+  const started = Date.now();
+  let error = null;
+  try {
+    await checker.fetchSameOrigin("https://target.example/slow", { timeoutMs: 50 });
+  } catch (caught) {
+    error = caught;
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert(error instanceof checker.CheckerRequestError && error.code === "timeout", `expected a timeout, got ${error && error.code}`);
+  assert(Date.now() - started < 5000, "the timeout must fire promptly");
+}));
+
+testAsync("a body that never finishes ends in a timeout instead of hanging", () => withEventLoopHeld(async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, options) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(16));
+          options.signal.addEventListener("abort", () => controller.error(options.signal.reason));
+        },
+      })
+    );
+  let error = null;
+  try {
+    const response = await checker.fetchSameOrigin("https://target.example/drip", { timeoutMs: 50 });
+    await checker.readBodyCapped(response);
+  } catch (caught) {
+    error = caught;
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert(error instanceof checker.CheckerRequestError && error.code === "timeout", `expected a timeout, got ${error && error.code}`);
+}));
+
+// ─── Properties of the output and probe-URL helpers ──────────────
+
+// The unsafe character class, restated from the specification of the
+// sanitizer rather than copied from its regular expression.
+function isUnsafeForDisplay(code) {
+  return (
+    code <= 0x1f ||
+    (code >= 0x7f && code <= 0x9f) ||
+    code === 0x061c ||
+    code === 0x200e ||
+    code === 0x200f ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069)
+  );
+}
+
+test(`fuzz: sanitized output never contains an unsafe character (seed ${FUZZ_SEED})`, () => {
+  const rand = mulberry32(FUZZ_SEED ^ 0x5a17);
+  for (let i = 0; i < FUZZ_ITERATIONS * 5; i++) {
+    let input = "";
+    const length = Math.floor(rand() * 60);
+    for (let j = 0; j < length; j++) {
+      // Half the code units come from the low ranges where every unsafe character lives.
+      input += String.fromCharCode(Math.floor(rand() * (rand() < 0.5 ? 0x2100 : 0xa0)));
+    }
+    const output = checker.sanitizeForDisplay(input);
+    for (let j = 0; j < output.length; j++) {
+      assert(!isUnsafeForDisplay(output.charCodeAt(j)), `case ${i}: U+${output.charCodeAt(j).toString(16)} survived`);
+    }
+    const json = checker.serializeReport({ value: input });
+    for (let j = 0; j < json.length; j++) {
+      const code = json.charCodeAt(j);
+      assert(code === 0x0a || !isUnsafeForDisplay(code), `case ${i}: U+${code.toString(16)} survived in JSON`);
+    }
+    assert(JSON.parse(json).value === input, `case ${i}: JSON escaping changed the data`);
+  }
+});
+
+test(`fuzz: probe URLs are refused or stay on the checked origin (seed ${FUZZ_SEED})`, () => {
+  const rand = mulberry32(FUZZ_SEED ^ 0x9e37);
+  const pieces = ["/", "//", "@", ".", "..", ":", "\\", "?", "#", "%2f", "%5c", "%40", " ", LF, CR, "\t", "attacker.example", "https://", "http:", "api", "a", "[::1]", "127.0.0.1", "8080", "%00"];
+  const bases = ["https://target.example", "https://target.example/app", "http://target.example:8080"];
+  let accepted = 0;
+  for (let i = 0; i < FUZZ_ITERATIONS * 10; i++) {
+    const base = bases[Math.floor(rand() * bases.length)];
+    let endpoint = rand() < 0.6 ? "/" : "";
+    const count = Math.floor(rand() * 6);
+    for (let j = 0; j < count; j++) endpoint += pieces[Math.floor(rand() * pieces.length)];
+    const result = checker.resolveProbeUrl(base, endpoint);
+    if (result === null) continue;
+    accepted++;
+    const parsed = new URL(result);
+    assert(parsed.origin === new URL(base).origin, `case ${i}: ${JSON.stringify(endpoint)} left the origin as ${result}`);
+    assert(parsed.username === "" && parsed.password === "", `case ${i}: ${JSON.stringify(endpoint)} produced credentials`);
+    assert(result === `${base}${endpoint}`, `case ${i}: the probe URL must be the base plus the declared path`);
+  }
+  assert(accepted > 0, "the generator must produce some accepted paths, or the property proves nothing");
+});
+
+// ─── Static guards: one way out, one way to the network ──────────
+
+test("checker output and requests go through the guarded functions only", () => {
+  const source = require("node:fs").readFileSync(CHECK_PATH, "utf8");
+  const code = source
+    .split(LF)
+    .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+    .join(LF);
+  const count = (pattern) => (code.match(pattern) || []).length;
+
+  // console.log: the `out` sink and the three JSON reports, which must use serializeReport.
+  assert(count(/console\.log\(/g) === 4, `expected 4 console.log call sites, found ${count(/console\.log\(/g)}`);
+  assert(count(/console\.log\(sanitizeForDisplay\(/g) === 1, "human-readable stdout has exactly one sink");
+  assert(count(/console\.log\(serializeReport\(report\)\)/g) === 3, "every JSON report is printed through serializeReport");
+  // console.error: the `progress` sink and printFatal.
+  assert(count(/console\.error\(/g) === 2, `expected 2 console.error call sites, found ${count(/console\.error\(/g)}`);
+  assert(count(/console\.error\(sanitizeForDisplay\(/g) === 2, "every stderr line is sanitized");
+  assert(count(/process\.(stdout|stderr)\.write\(/g) === 0, "no direct stream writes");
+
+  // The network: one fetch call, inside fetchSameOrigin, with manual redirects and a signal.
+  assert(count(/(?<![\w.])fetch\(/g) === 1, `expected 1 fetch call site, found ${count(/(?<![\w.])fetch\(/g)}`);
+  assert(/await fetch\(current\.href, \{.*redirect: "manual", signal \}\)/.test(code), "the one fetch call sets redirect: manual and a signal");
+  assert(count(/response\.(json|text)\(\)/g) === 0, "bodies are read through readBodyCapped, not response.json() or response.text()");
+});
+
+// ─── Real sockets: a redirect to a loopback service is not followed ──
+
+// Stubbed fetch proves the checker's own logic. This proves the same thing
+// against Node's real HTTP stack: two loopback servers, one of which stands
+// in for an internal service the target tries to steer the checker toward.
+// Sandboxes that forbid listening on a port skip it, visibly; CI must not.
+function listen(server) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve(server.address().port));
+  });
+}
+
+function runCli(args) {
+  return new Promise((resolve) => {
+    const { execFile } = require("node:child_process");
+    execFile(process.execPath, [CHECK_PATH, ...args], { encoding: "utf8", timeout: 30000 }, (error, stdout, stderr) => {
+      resolve({ status: error ? error.code : 0, stdout, stderr });
+    });
+  });
+}
+
+testAsync("over real sockets, a redirect to a loopback service is not followed", async () => {
+  const http = require("node:http");
+  let internalHits = 0;
+  const internal = http.createServer((req, res) => {
+    internalHits++;
+    res.end("ami-0abc123 internal-only-secret");
+  });
+  let internalPort = 0;
+  const target = http.createServer((req, res) => {
+    if (req.url === "/stall") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write("{");
+      return; // never finishes
+    }
+    res.writeHead(302, { location: `http://127.0.0.1:${internalPort}/latest/meta-data/` });
+    res.end();
+  });
+
+  let targetPort;
+  try {
+    internalPort = await listen(internal);
+    targetPort = await listen(target);
+  } catch (error) {
+    internal.close();
+    target.close();
+    if ((error.code === "EPERM" || error.code === "EACCES") && !process.env.CI) {
+      return { skipped: `cannot listen on a loopback port here (${error.code})` };
+    }
+    throw error;
+  }
+
+  try {
+    const run = await runCli([`http://127.0.0.1:${targetPort}`, "--json"]);
+    assert(run.status === 3, `expected exit 3, got ${run.status}: ${run.stderr}`);
+    assert(internalHits === 0, `the internal service received ${internalHits} request(s)`);
+    assert(!run.stdout.includes("ami-"), "nothing from the internal service may appear in the report");
+    const report = JSON.parse(run.stdout);
+    assert(report.redirectedTo === `http://127.0.0.1:${internalPort}`, "the report names the origin that was refused");
+    assert(report.conformanceLevel === null, "no level may be assigned");
+
+    let error = null;
+    const started = Date.now();
+    try {
+      const response = await checker.fetchSameOrigin(`http://127.0.0.1:${targetPort}/stall`, { timeoutMs: 300 });
+      await checker.readBodyCapped(response);
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error instanceof checker.CheckerRequestError && error.code === "timeout", `a stalled body must time out, got ${error && (error.code || error.message)}`);
+    assert(Date.now() - started < 5000, "the timeout must fire promptly");
+  } finally {
+    internal.closeAllConnections();
+    target.closeAllConnections();
+    internal.close();
+    target.close();
+  }
+});
+
 // ─── Summary ─────────────────────────────────────────────────────
 
-console.log("");
-console.log(`${passed + failed} tests: ${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);
+// A run that stops before the summary must not pass. Node exits with code 0
+// when the event loop drains while a test is still waiting.
+let finished = false;
+process.on("exit", (code) => {
+  if (!finished && code === 0) {
+    console.log("FAIL  the test run ended before its summary");
+    process.exitCode = 1;
+  }
+});
+
+(async () => {
+  let skipped = 0;
+  for (const [name, fn] of asyncTests) {
+    try {
+      const outcome = await fn();
+      if (outcome && outcome.skipped) {
+        console.log(`SKIP  ${name}: ${outcome.skipped}`);
+        skipped++;
+      } else {
+        console.log(`PASS  ${name}`);
+        passed++;
+      }
+    } catch (error) {
+      console.log(`FAIL  ${name}: ${error.message}`);
+      failed++;
+    }
+  }
+
+  console.log("");
+  const skippedNote = skipped > 0 ? `, ${skipped} skipped` : "";
+  console.log(`${passed + failed + skipped} tests: ${passed} passed, ${failed} failed${skippedNote}`);
+  finished = true;
+  process.exit(failed > 0 ? 1 : 0);
+})();

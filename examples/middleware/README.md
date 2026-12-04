@@ -14,7 +14,9 @@ Copy-paste implementations of Graceful Boundaries for common frameworks. Each is
 - Config object mirrors the [limits discovery schema](https://gracefulboundaries.dev/schema/limits.schema.json): define limits once, serve them at `/api/limits`, enforce them on routes.
 - 429 refusals carry all five Level 1 fields: `error`, `detail`, `limit`, `retryAfterSeconds`, `why`.
 - A `refuse()` helper enforces the three core fields (`error`, `detail`, `why`) on every other error class.
-- In-memory fixed-window counters by default; one function to swap for Redis or another shared store in production.
+- In-memory fixed-window counters by default, for demonstration; one function to swap for Redis or another shared store in production. The in-memory store is bounded, so it cannot grow without limit, but at capacity it drops the oldest counters.
+- Every rule declared for a limit is enforced, not only the first, so the limits endpoint never advertises a rule the middleware ignores.
+- Caller identity comes from the connection or from a proxy you have declared trusted, never from a request header a caller can set freely.
 
 ## What they deliberately leave out
 

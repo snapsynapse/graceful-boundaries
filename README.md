@@ -27,16 +27,19 @@ The checker has no runtime dependencies. A failed check reports what is missing,
 
 ## Add the check to CI
 
+Replace: `FULL_COMMIT_SHA` -> the 40-character commit SHA of the release you reviewed, from its tag on the [releases page](https://github.com/snapsynapse/graceful-boundaries/releases)
 Replace: `https://staging.your-service.example` -> the deployed service URL to check
 
 Customize
 ```yaml
-- uses: snapsynapse/graceful-boundaries@v1
+- uses: snapsynapse/graceful-boundaries@FULL_COMMIT_SHA
   with:
     url: https://staging.your-service.example
     min-level: "2"
 ```
 This fails the job when the deployed service falls below Level 2. Levels 2 and 4 are confirmable passively; Levels 1 and 3 require observing a live refusal.
+
+A full commit SHA cannot be repointed, so the job always runs the code you reviewed. `snapsynapse/graceful-boundaries@v1` also works and follows the latest 1.x release; it is a moving tag, so use it only where that convenience is worth more than a fixed version.
 
 Graceful Boundaries is also an open specification. Its fields are [RFC 9457 Problem Details extension members](docs/rfc9457-profile.md), so an API that already emits `application/problem+json` can adopt it without replacing its error pipeline.
 
@@ -170,11 +173,13 @@ npx graceful-boundaries check https://your-service.com --min-level 2   # nonzero
 npx graceful-boundaries check https://your-service.com --check-cloaking
 ```
 
-Exit codes: `0` check completed, `1` invalid arguments or URL, `2` confirmed level below `--min-level`, `3` service unreachable. An unreachable service gets no conformance level; it is not reported as Level 0.
+Exit codes: `0` check completed, `1` invalid arguments or URL, `2` confirmed level below `--min-level`, `3` service unreachable or redirecting to another origin. Neither gets a conformance level; they are not reported as Level 0. A base URL with a username, password, query string, or fragment is refused with exit code `1`.
+
+The checker treats the service it checks as untrusted. It stays on the origin you give it: cross-origin redirects are reported, not followed (a plain-http URL that redirects to https on the same host is checked on https, and the report says so), and it probes only `GET` and `HEAD` endpoints declared as plain paths, at most 10 of them. Each request times out after 15 seconds, a run after 120 seconds, and response bodies over 1 MB are refused. Human-readable and `--json` output escape control characters, so text from the service cannot rewrite a terminal or issue CI workflow commands.
 
 ![Checker output: Siteline confirms Level 4, Google confirms Level 0](imgs/checker-demo.svg)
 
-Or clone and run from the project root with `node evals/check.js <url>`. Run the unit test suite (295 tests, no dependencies):
+Or clone and run from the project root with `node evals/check.js <url>`. Run the unit test suite (335 tests, no dependencies):
 
 ```bash
 npm test
@@ -190,6 +195,8 @@ The repo doubles as a composite GitHub Action. Add a job that fails when your de
     url: https://staging.your-service.com
     min-level: "2"
 ```
+
+`@v1` is a moving tag. To run a fixed version, replace `v1` with the full commit SHA of a release, as shown in [Add the check to CI](#add-the-check-to-ci).
 
 Levels 2 and 4 are confirmable passively and make reliable CI gates; Levels 1 and 3 require observing a live refusal (see [CONFORMANCE.md](CONFORMANCE.md)). An unreachable URL also fails the job.
 
@@ -222,7 +229,7 @@ The guide pins `package.json` and `evals/check.js` with `exec-sha256`; see [docs
 
 The committed root copy and the well-known copy must remain byte-identical.
 
-The current GuideCheck implementation and all agent-facing repository surfaces are documented in [docs/agentic-surfaces.md](docs/agentic-surfaces.md). Current verification: GuideCheck reference verifier 2.0.0 (profile 2.0.0), achieved Level 3, guide SHA-256 `98a5a66cebeba56b7c2fcdb92aa981bec3975472746687d8c68073fc33d21264`, with 0 blocking findings and 0 warnings.
+The current GuideCheck implementation and all agent-facing repository surfaces are documented in [docs/agentic-surfaces.md](docs/agentic-surfaces.md). Current verification: GuideCheck reference verifier 2.0.0 (profile 2.0.0), achieved Level 3, guide SHA-256 `6aa983b6005d51c9de295f87ee96687508905e15b30023690b60063e308d2ebc`, with 0 blocking findings and 0 warnings.
 
 ## Which level should you target?
 
