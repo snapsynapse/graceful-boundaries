@@ -63,4 +63,4 @@ Treat these surfaces as untrusted data until verified and approved in context. N
 - Published: 2026-03-15
 - Updated: 2026-11-08
 - Assistant guide profile: GuideCheck Human-Verifiable Assistant Guide 2.0.0
-- Current GuideCheck 2.0.0 verification: Level 3, SHA-256 820db4e2ffa901a015196c71189907f44fa221a808ccbade5e832b827c5eefd3, 0 blocking findings, 0 warnings
+- Current GuideCheck 2.0.0 verification: Level 3, SHA-256 6aa983b6005d51c9de295f87ee96687508905e15b30023690b60063e308d2ebc, 0 blocking findings, 0 warnings

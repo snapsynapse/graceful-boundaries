@@ -126,7 +126,7 @@ command: node evals/check.js https://siteline.to
 runner: argv
 cwd: .
 egress: siteline.to
-exec-sha256: 7527f5d0be0a3140a1c73bd6f57d131a7730433c9170d46c8214e0da2e112c7a
+exec-sha256: 9d4cedd34f0361e74885af3e00c678c02eb6b96394b09b4120a5a3fa8026db01
 notes: Verifies checker behavior against the Level 4 reference implementation.
 [/action]
 

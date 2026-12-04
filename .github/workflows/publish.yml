@@ -79,25 +79,12 @@ jobs:
           # npm installs a tarball by stripping the first path component of
           # every entry, whatever that component is called, and a later entry
           # overwrites an earlier one. The comparison below reads only
-          # unpacked/package/, so first require that every entry sits under
-          # package/, has no empty, "." or ".." segment, appears once, and is
-          # a regular file or directory. Anything else could install files
-          # this job never compared with the tag.
-          tar -tzf "release-assets/$TARBALL" > tarball-entries.txt
-          if grep -vE '^package/' tarball-entries.txt > tarball-rejected.txt; then
-            echo "$TARBALL has entries outside package/:"; cat tarball-rejected.txt; exit 1
-          fi
-          if grep -E '//|(^|/)\.\.?(/|$)' tarball-entries.txt > tarball-rejected.txt; then
-            echo "$TARBALL has entries with empty, . or .. path segments:"; cat tarball-rejected.txt; exit 1
-          fi
-          sort tarball-entries.txt | uniq -d > tarball-rejected.txt
-          if [ -s tarball-rejected.txt ]; then
-            echo "$TARBALL lists entries more than once:"; cat tarball-rejected.txt; exit 1
-          fi
-          tar -tvzf "release-assets/$TARBALL" > tarball-listing.txt
-          if grep -vE '^[-d]' tarball-listing.txt > tarball-rejected.txt; then
-            echo "$TARBALL has entries that are not regular files or directories:"; cat tarball-rejected.txt; exit 1
-          fi
+          # unpacked/package/, so the script first requires that every entry
+          # sits under package/, has a plain name with no empty, "." or ".."
+          # segment, appears once, and is a regular file or directory.
+          # Anything else could install files this job never compared with
+          # the tag. The script is tested against crafted tarballs in CI.
+          bash scripts/verify-release-tarball.sh "release-assets/$TARBALL"
           mkdir unpacked
           tar -xzf "release-assets/$TARBALL" -C unpacked
           npm pack --dry-run --json | node -e '

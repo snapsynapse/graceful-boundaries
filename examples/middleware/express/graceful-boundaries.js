@@ -37,13 +37,40 @@
  *   app.get("/api/search", gb.protect("search"), searchHandler);
  */
 
+const SWEEP_INTERVAL_MS = 60000;
+
 function gracefulBoundaries(config) {
-  const { service, description, conformance, limits, proactiveHeaders = false } = config;
-  const windows = new Map(); // key -> { count, resetAt }
+  const { service, description, conformance, limits, proactiveHeaders = false, maxTrackedKeys = 10000 } = config;
+  const windows = new Map(); // key -> { count, resetAt }, oldest first
+  let lastSweep = 0;
+
+  if (!Number.isInteger(maxTrackedKeys) || maxTrackedKeys < 1) {
+    throw new Error("maxTrackedKeys must be a positive integer.");
+  }
+
+  // Keep the counter map bounded. Expired entries are swept at most once a
+  // minute, and at capacity the oldest entry is dropped. Without this every
+  // new caller address adds an entry that is never removed, and the rate
+  // limiter becomes a way to exhaust memory. Dropping the oldest entry means
+  // a caller who can mint unlimited addresses can reset counters: enforce
+  // real limits in a shared store, keyed on a network prefix.
+  function makeRoom(now) {
+    if (now - lastSweep >= SWEEP_INTERVAL_MS) {
+      lastSweep = now;
+      for (const [key, entry] of windows) {
+        if (now >= entry.resetAt) windows.delete(key);
+      }
+    }
+    while (windows.size >= maxTrackedKeys) {
+      windows.delete(windows.keys().next().value);
+    }
+  }
 
   function take(bucketKey, maxRequests, windowSeconds, now) {
     const entry = windows.get(bucketKey);
     if (!entry || now >= entry.resetAt) {
+      windows.delete(bucketKey);
+      makeRoom(now);
       windows.set(bucketKey, { count: 1, resetAt: now + windowSeconds * 1000 });
       return { allowed: true, remaining: maxRequests - 1, resetSeconds: windowSeconds };
     }
@@ -53,6 +80,42 @@ function gracefulBoundaries(config) {
     }
     entry.count++;
     return { allowed: true, remaining: maxRequests - entry.count, resetSeconds };
+  }
+
+  // Every rule in entry.limits is published by the limits endpoint, so every
+  // rule is enforced: each as a per-caller request count over its window.
+  function entryFor(limitKey) {
+    const entry = limits[limitKey];
+    if (!entry) throw new Error(`Unknown limit key: ${limitKey}`);
+    if (!Array.isArray(entry.limits) || entry.limits.length === 0) {
+      throw new Error(`Limit "${limitKey}" declares no rules.`);
+    }
+    for (const rule of entry.limits) {
+      if (!(rule.maxRequests > 0) || !(rule.windowSeconds > 0)) {
+        throw new Error(`Limit "${limitKey}" has a rule without positive maxRequests and windowSeconds.`);
+      }
+    }
+    return entry;
+  }
+
+  // The rule that decides the response: on refusal the one with the longest
+  // wait, otherwise the one with the least remaining.
+  function governs(candidate, current) {
+    if (!current) return true;
+    if (!candidate.allowed) return current.allowed || candidate.resetSeconds > current.resetSeconds;
+    return current.allowed && candidate.remaining < current.remaining;
+  }
+
+  // Count the request against every rule. A request refused by one rule
+  // still counts against the others.
+  function takeAll(limitKey, rules, caller, now) {
+    let governing = null;
+    rules.forEach((rule, index) => {
+      const result = take(`${limitKey}:${index}:${caller}`, rule.maxRequests, rule.windowSeconds, now);
+      const candidate = { rule, ...result };
+      if (governs(candidate, governing)) governing = candidate;
+    });
+    return governing;
   }
 
   function limitsEndpoint(req, res) {
@@ -71,13 +134,11 @@ function gracefulBoundaries(config) {
   }
 
   function protect(limitKey) {
-    const entry = limits[limitKey];
-    if (!entry) throw new Error(`Unknown limit key: ${limitKey}`);
-    const rule = entry.limits[0];
+    const entry = entryFor(limitKey);
 
     return (req, res, next) => {
-      const bucketKey = `${limitKey}:${req.ip}`;
-      const result = take(bucketKey, rule.maxRequests, rule.windowSeconds, Date.now());
+      const result = takeAll(limitKey, entry.limits, req.ip || "unknown", Date.now());
+      const rule = result.rule;
 
       if (proactiveHeaders) {
         res.set("RateLimit", `limit=${rule.maxRequests}, remaining=${result.remaining}, reset=${result.resetSeconds}`);

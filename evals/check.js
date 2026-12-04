@@ -90,7 +90,48 @@ function validateBaseUrl(raw) {
   if (!parsed.hostname) {
     return { ok: false, error: `URL "${raw}" has no hostname. ${hint}` };
   }
+  // The base URL is echoed in logs and in the report, and endpoint paths are
+  // appended to it as text. Credentials would be published; a query string
+  // or fragment would swallow every appended path.
+  if (parsed.username || parsed.password) {
+    return {
+      ok: false,
+      error: `The URL must not contain a username or password (host ${parsed.host}). Remove them and rerun.`,
+    };
+  }
+  if (parsed.search || parsed.hash || /[?#]/.test(raw)) {
+    return { ok: false, error: `URL "${raw}" must not contain a query string or fragment. ${hint}` };
+  }
   return { ok: true, url: raw.replace(/\/$/, "") };
+}
+
+/**
+ * The https form of a plain-http base URL on the default port, or null.
+ * Used to accept the one cross-origin redirect that cannot move a request
+ * to another host: the same hostname upgrading itself to https.
+ */
+function httpsUpgradeOf(baseUrl) {
+  let parsed;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" || parsed.port !== "") return null;
+  parsed.protocol = "https:";
+  if (parsed.protocol !== "https:" || parsed.port !== "") return null;
+  return parsed.href.replace(/\/$/, "");
+}
+
+/**
+ * True when every discovery request was redirected to the https origin of
+ * the same hostname (default ports on both sides).
+ */
+function isHttpsUpgradeRedirect(baseUrl, limitsResults) {
+  const upgraded = httpsUpgradeOf(baseUrl);
+  if (!upgraded || !isRedirectedAway(limitsResults)) return false;
+  const upgradedOrigin = new URL(upgraded).origin;
+  return limitsResults.every((r) => r.redirectedTo === upgradedOrigin);
 }
 
 /**
@@ -156,7 +197,7 @@ function isAbortError(error) {
 }
 
 function timeoutError() {
-  return new CheckerRequestError("timeout", `Request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds`);
+  return new CheckerRequestError("timeout", `Request timed out (limit ${REQUEST_TIMEOUT_MS / 1000} seconds per request)`);
 }
 
 async function discardBody(response) {
@@ -178,7 +219,7 @@ async function discardBody(response) {
  * One timeout covers the whole call, redirects and body included; the caller
  * must read the body before the signal fires.
  */
-async function fetchSameOrigin(url, { accept = "application/json", origin } = {}) {
+async function fetchSameOrigin(url, { accept = "application/json", origin, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   let current;
   try {
     current = new URL(url);
@@ -191,7 +232,8 @@ async function fetchSameOrigin(url, { accept = "application/json", origin } = {}
   if (remaining <= 0) {
     throw new CheckerRequestError("time-budget", `Checker time budget of ${RUN_BUDGET_MS / 1000} seconds exhausted`);
   }
-  const signal = AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remaining));
+  // timeoutMs can only shorten the limit; tests use it to avoid real waits.
+  const signal = AbortSignal.timeout(Math.max(1, Math.min(REQUEST_TIMEOUT_MS, timeoutMs, remaining)));
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (current.origin !== expectedOrigin) {
@@ -314,6 +356,27 @@ function sanitizeForDisplay(value, maxLength = MAX_DISPLAY_LENGTH) {
     UNSAFE_DISPLAY_CHARS,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`
   );
+}
+
+// JSON.stringify escapes C0 controls but passes DEL, C1 controls (one of
+// which is a terminal escape introducer), line separators and bidirectional
+// formatting characters through as raw bytes. In its output they can only
+// occur inside strings, where the \uXXXX form is an equivalent JSON escape,
+// so a consumer parses exactly the same report.
+const UNSAFE_JSON_CHARS = /[\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/g;
+
+/** Serialize a report so that printing it cannot emit a raw control character. */
+function serializeReport(report) {
+  return JSON.stringify(report, null, 2).replace(
+    UNSAFE_JSON_CHARS,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+}
+
+/** Print an unexpected failure without passing raw control characters on. */
+function printFatal(error) {
+  const text = error && typeof error.stack === "string" ? error.stack : String(error);
+  for (const line of text.split("\n")) console.error(sanitizeForDisplay(line));
 }
 
 async function checkLimitsEndpoint(baseUrl, limitsPath) {
@@ -1427,7 +1490,7 @@ async function main({ command = "node evals/check.js" } = {}) {
 
   // Every human-readable line goes through these two sinks, so text taken
   // from the target cannot reach the terminal or the CI log unescaped. JSON
-  // output is printed directly: JSON.stringify escapes control characters.
+  // output goes through serializeReport for the same reason.
   const out = (line = "") => console.log(sanitizeForDisplay(line));
   const progress = (line = "") => console.error(sanitizeForDisplay(line));
 
@@ -1457,11 +1520,25 @@ async function main({ command = "node evals/check.js" } = {}) {
   };
 
   runDeadline = Date.now() + RUN_BUDGET_MS;
-  const origin = new URL(options.baseUrl).origin;
 
   // Check limits discovery endpoint
   progress(`Checking limits discovery at ${options.baseUrl}...`);
-  const limitsResults = await checkLimitsEndpoint(options.baseUrl, options.limitsPath);
+  let limitsResults = await checkLimitsEndpoint(options.baseUrl, options.limitsPath);
+
+  // A plain-http URL whose host redirects to its own https origin is the one
+  // cross-origin redirect that is safe to act on: same hostname, default
+  // ports. Check the https origin instead, and say so.
+  if (isHttpsUpgradeRedirect(options.baseUrl, limitsResults)) {
+    const requested = options.baseUrl;
+    options.baseUrl = httpsUpgradeOf(requested);
+    report.target = options.baseUrl;
+    report.upgradedFrom = requested;
+    report.notes.push(`${requested} redirects to https on the same host. Checked ${options.baseUrl} instead.`);
+    progress(`  Redirects to https on the same host. Checking ${options.baseUrl} instead...`);
+    limitsResults = await checkLimitsEndpoint(options.baseUrl, options.limitsPath);
+  }
+
+  const origin = new URL(options.baseUrl).origin;
   report.limitsDiscovery = limitsResults;
 
   if (isUnreachable(limitsResults)) {
@@ -1474,7 +1551,7 @@ async function main({ command = "node evals/check.js" } = {}) {
       "Check the URL and network access, then rerun."
     );
     if (options.json) {
-      console.log(JSON.stringify(report, null, 2));
+      console.log(serializeReport(report));
     } else {
       progress(`  Could not reach ${options.baseUrl} (${reason}).`);
       out("");
@@ -1501,7 +1578,7 @@ async function main({ command = "node evals/check.js" } = {}) {
       `Rerun against ${redirectedTo}.`
     );
     if (options.json) {
-      console.log(JSON.stringify(report, null, 2));
+      console.log(serializeReport(report));
     } else {
       progress(`  Redirects to a different origin (${redirectedTo}); not followed.`);
       out("");
@@ -1674,7 +1751,7 @@ async function main({ command = "node evals/check.js" } = {}) {
   report.nextStep = deriveNextStep(report);
 
   if (options.json) {
-    console.log(JSON.stringify(report, null, 2));
+    console.log(serializeReport(report));
   } else {
     out("");
     out(`Graceful Boundaries conformance check: ${options.baseUrl}`);
@@ -1760,11 +1837,15 @@ module.exports = {
   validateBaseUrl,
   isUnreachable,
   isRedirectedAway,
+  httpsUpgradeOf,
+  isHttpsUpgradeRedirect,
   fetchSameOrigin,
   readBodyCapped,
   resolveProbeUrl,
   isProbeableMethod,
   sanitizeForDisplay,
+  serializeReport,
+  printFatal,
   CheckerRequestError,
   MAX_BODY_BYTES,
   MAX_PROBED_ENDPOINTS,
@@ -1781,7 +1862,7 @@ module.exports = {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(error);
+    printFatal(error);
     process.exit(1);
   });
 }

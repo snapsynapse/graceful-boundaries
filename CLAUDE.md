@@ -6,7 +6,7 @@ A specification for how services communicate their operational limits to humans 
 
 - `spec.md` — the full specification (conformance levels, response classes, security considerations)
 - `evals/check.js` — live conformance checker and shared validation library
-- `evals/test-*.js` — unit tests (307 tests across 13 files)
+- `evals/test-*.js` — unit tests (335 tests across 13 files)
 - `evals/test-agent-behavior.js` — agent compliance suite (exports fixtures + runner for agent developers)
 - `schema/` — published JSON Schemas (refusal, 429 refusal, limits discovery), served at gracefulboundaries.dev/schema/
 - `examples/middleware/` — drop-in middleware (Express, FastAPI, Workers, Hono)
@@ -23,12 +23,13 @@ A specification for how services communicate their operational limits to humans 
 - `ops/search-indexing.md` — search index policy, validation lanes, console action ledger
 - `scripts/check-search.mjs` / `scripts/check-production-search.mjs` — vendored search contract validators
 - `scripts/build-llms-full.js` — generates `llms-full.txt` from the spec sources (`npm run build:llms-full`)
+- `scripts/verify-release-tarball.sh` — structural checks on a release tarball; called by `publish.yml`, run against crafted tarballs in `npm test`
 - `.well-known/security.txt` — RFC 9116 security contact; refresh `Expires` before it lapses (tests fail after expiry)
 
 ## Commands
 
 ```bash
-npm test                                          # run all 307 unit tests (13 files, no deps)
+npm test                                          # run all 335 unit tests (13 files, no deps)
 node evals/check.js <url>                         # check a live service
 node evals/check.js <url> --json                  # machine-readable output
 node evals/check.js <url> --limits-path /custom   # custom limits endpoint path

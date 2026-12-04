@@ -8,7 +8,7 @@ Guidelines for AI agents working on the Graceful Boundaries repository.
 |------|------|
 | `spec.md` | Source of truth. All normative requirements live here. |
 | `evals/check.js` | Live conformance checker and shared validation library. |
-| `evals/test-*.js` | Unit tests (307 tests across 13 files). |
+| `evals/test-*.js` | Unit tests (335 tests across 13 files). |
 | `schema/` | Published JSON Schemas; must stay in sync with spec.md and check.js (enforced by test-schemas.js). |
 | `examples/` | Drop-in middleware and worked limits.json examples; covered by tests. |
 | `bin/cli.js` | npx entry point wrapping check.js. |
@@ -24,6 +24,7 @@ Guidelines for AI agents working on the Graceful Boundaries repository.
 | `sitemap.xml` | Canonical HTML search targets only. Membership is governed by `ops/search-indexing.md`; do not add machine or document surfaces. |
 | `ops/search-indexing.md` | Search index policy, validation lanes, and console action ledger. |
 | `scripts/check-search.mjs` | Offline search contract. Runs in CI after `npm test`. |
+| `scripts/verify-release-tarball.sh` | Structural checks on a release tarball. Called by `publish.yml`; `npm test` runs it against crafted tarballs. |
 | `CHANGELOG.md` | Version history. Append-only. |
 
 ## Before making changes
@@ -34,7 +35,7 @@ Guidelines for AI agents working on the Graceful Boundaries repository.
 
 ## After making changes
 
-1. Run `npm test` — all 307 tests must pass.
+1. Run `npm test` — all 335 tests must pass.
 2. If you changed `spec.md`: update `CHANGELOG.md` with the change.
 3. If you added new spec requirements: add corresponding tests in `evals/`.
 4. If you changed the checker (`evals/check.js`): verify against a live service with `node evals/check.js https://siteline.to`.

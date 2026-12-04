@@ -40,4 +40,4 @@ runs:
         if [ "$INPUT_JSON" = "true" ]; then
           ARGS+=(--json)
         fi
-        node "${{ github.action_path }}/evals/check.js" "${ARGS[@]}"
+        node "$GITHUB_ACTION_PATH/evals/check.js" "${ARGS[@]}"
