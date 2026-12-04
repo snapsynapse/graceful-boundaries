@@ -6,6 +6,8 @@ This project follows [Semantic Versioning](https://semver.org/). The version num
 
 ## Unreleased
 
+## [1.5.8] - 2026-12-03
+
 ### Security
 - The checker no longer lets the service it checks steer its requests. It used to follow redirects to any host and build probe URLs by joining the base URL to each declared `endpoint` unchecked, so a limits document could send requests to loopback or private addresses (`"endpoint": "@internal.example/..."` changes the request host) and a non-JSON body there was partly echoed in the report. The checker now follows only same-origin redirects, probes only endpoints that are plain same-origin paths declared `GET` or `HEAD`, and reports parse failures with a fixed message. A URL whose discovery paths all redirect to another origin gets no level and exit code 3, with the origin to rerun against. The one exception is a plain-http URL whose host redirects to its own https origin on default ports: the checker checks the https origin instead and records the requested URL as `upgradedFrom` in the report.
 - Checker requests are bounded: 15 seconds per request, 120 seconds per run, 1 MB per response body, and 10 probed endpoints. Before this a slow or oversized response, or a limits document listing thousands of endpoints, could hold a CI job open.
@@ -30,7 +32,15 @@ This project follows [Semantic Versioning](https://semver.org/). The version num
 - Assistant guide 2.0.3 updates only the `run-live-checker` pin for the new `evals/check.js` bytes.
 - Assistant guide 2.0.4 updates only the `run-live-checker` pin for the linear `checkHtmlRefusal` scan. GuideCheck reference verifier 2.0.0 reports Level 3, 0 blocking findings, 0 warnings.
 - Assistant guide 2.0.5 updates only the `run-live-checker` pin for the checker's network, URL, and output hardening.
+- Assistant guide 2.0.6 updates the `run-unit-tests` pin for the release's `package.json` and declares `applies-to: graceful-boundaries 1.5.8`. GuideCheck reference verifier 2.0.0 reports Level 3.
+- `SECURITY-AUDIT.md` adds a section on risks to tools that evaluate services (T-1: the checker as a client of an untrusted service), outside the SC series and without new specification requirements.
 - The audit skill (`SKILL.md` version 6) no longer references files outside its audit-only ClawHub bundle. The optional checker runs as `npx graceful-boundaries check <url> --json` instead of `node evals/check.js`, and spec references link the hosted specification. ClawHub's 1.5.7 scan warned about the missing files. `MANIFEST.yaml` carries the new hash.
+
+### Notes
+- No normative specification changes. Conformance levels, required fields, and response classes are unchanged.
+- Checker behavior changes: a target whose discovery paths all redirect to another origin (for example a www host redirecting to its apex) now gets no level and exit code 3 instead of being followed; rerun against the origin the report names. A plain-http URL that redirects to its own https origin is checked on https and reported with `upgradedFrom`. Base URLs with a username, password, query string, or fragment are refused with exit code 1. At most 10 declared endpoints are probed per run.
+- Middleware example changes: the Hono example throws unless it is given `clientAddress` or `trustProxy`; anyone who copied it must add one. All four examples now enforce every rule in a limit and cap their counter store at `maxTrackedKeys` (default 10,000).
+- The GitHub Action's `@v1` tag moves to this release once it is published. Pin a full commit SHA from a verified release for immutable execution.
 
 ## [1.5.7] - 2026-11-08
 

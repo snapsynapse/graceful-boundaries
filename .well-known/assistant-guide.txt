@@ -4,8 +4,8 @@ Assistant Guide: Graceful Boundaries contributor validation
 identifier: assistant-guide
 profile: human-verifiable-assistant-guide
 profile-version: 2.0.0
-guide-version: 2.0.5
-applies-to: graceful-boundaries 1.5.7
+guide-version: 2.0.6
+applies-to: graceful-boundaries 1.5.8
 canonical-url: https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 repository-url: https://github.com/snapsynapse/graceful-boundaries
 source-path: /.well-known/assistant-guide.txt
@@ -114,7 +114,7 @@ approval: required
 command: npm test
 runner: shell
 cwd: .
-exec-sha256: 486acef14e14ab7ac242d56c8f41da8f249e2bce4dada228d8f6af41a94899d2
+exec-sha256: 928b4a2675a24238ceef2f96f9634ce06bd4110ec232233c745008349953ea07
 notes: Pins package.json only; the evals/test-*.js files its test script runs are not pinned.
 [/action]
 
