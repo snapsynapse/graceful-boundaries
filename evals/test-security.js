@@ -859,8 +859,12 @@ test("a plain-http URL that upgrades itself to https is checked on https", () =>
 });
 
 test("an http redirect to another host or port still gets no level", () => {
-  for (const location of ["https://www.target.example", "https://target.example:8443"]) {
-    const handler = `(url) => new Response(null, { status: 301, headers: { location: ${JSON.stringify(location)} + url.pathname } })`;
+  // Each handler is written out in full: no value is spliced into source text.
+  const cases = [
+    ["https://www.target.example", `(url) => new Response(null, { status: 301, headers: { location: "https://www.target.example" + url.pathname } })`],
+    ["https://target.example:8443", `(url) => new Response(null, { status: 301, headers: { location: "https://target.example:8443" + url.pathname } })`],
+  ];
+  for (const [location, handler] of cases) {
     const run = runCheckerAgainst(handler, ["http://target.example", "--json"]);
     assert(run.status === 3, `redirect to ${location}: expected exit 3, got ${run.status}`);
     assert(run.requests.every((url) => url.startsWith("http://target.example/")), `redirect to ${location} must not be followed`);
