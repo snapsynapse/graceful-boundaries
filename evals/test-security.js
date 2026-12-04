@@ -539,8 +539,272 @@ test(`findLinkTags matches the former <link> regex on hostile HTML (seed ${FUZZ_
   }
 });
 
+// ─── Checker network boundary: the checked service is untrusted ──
+
+const { spawnSync } = require("node:child_process");
+const path = require("node:path");
+
+const CHECK_PATH = path.join(__dirname, "check.js");
+const ESC = String.fromCharCode(0x1b);
+const CR = String.fromCharCode(0x0d);
+const LF = String.fromCharCode(0x0a);
+const RLO = String.fromCharCode(0x202e);
+
+const asyncTests = [];
+function testAsync(name, fn) {
+  asyncTests.push([name, fn]);
+}
+
+// Replace global fetch for one test and record every request made.
+async function withFetch(handler, fn) {
+  const original = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), redirect: options.redirect, hasSignal: Boolean(options.signal) });
+    return handler(new URL(url));
+  };
+  try {
+    return await fn(requests);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+function redirectTo(location, status = 302) {
+  return new Response(null, { status, headers: { location } });
+}
+
+// Run the real CLI in a child process against a stubbed fetch. `handlerSource`
+// is the source of a function (url: URL) => Response. No network is used.
+function runCheckerAgainst(handlerSource, args) {
+  const script = [
+    "const requested = [];",
+    `const handler = (${handlerSource});`,
+    "globalThis.fetch = async (url, options = {}) => {",
+    "  requested.push(String(url));",
+    "  return handler(new URL(url));",
+    "};",
+    'process.on("exit", () => process.stderr.write("@@REQUESTS@@" + JSON.stringify(requested)));',
+    `process.argv = [process.argv[0], "check.js", ...${JSON.stringify(args)}];`,
+    `require(${JSON.stringify(CHECK_PATH)}).main().catch((error) => { console.error(error); process.exit(1); });`,
+  ].join("\n");
+  const result = spawnSync(process.execPath, ["-e", script], { encoding: "utf8", timeout: 30000 });
+  const marker = result.stderr.lastIndexOf("@@REQUESTS@@");
+  assert(marker !== -1, `checker child did not report its requests: ${result.stderr}`);
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr.slice(0, marker),
+    requests: JSON.parse(result.stderr.slice(marker + "@@REQUESTS@@".length)),
+  };
+}
+
+const HOSTILE_LIMITS_HANDLER = `(url) => {
+  const ESC = String.fromCharCode(0x1b), CR = String.fromCharCode(0x0d), LF = String.fromCharCode(0x0a);
+  if (url.host !== "target.example") return new Response("internal-only-secret", { status: 200 });
+  if (url.pathname !== "/api/limits") return new Response("no", { status: 404 });
+  const rule = { type: "ip-rate", maxRequests: 1, windowSeconds: 1, description: "d" };
+  return Response.json({
+    service: "s",
+    description: "d",
+    limits: {
+      ["k" + ESC + "[2K" + CR + "::error file=a.js::forged"]: { endpoint: "/ok", method: "GET", limits: [{ ...rule, returnsCached: "no" }] },
+      userinfo: { endpoint: "@internal.example/latest/meta-data/", method: "GET", limits: [rule] },
+      suffix: { endpoint: ".attacker.example/x", method: "GET", limits: [rule] },
+      protocolRelative: { endpoint: "//attacker.example/x", method: "GET", limits: [rule] },
+      newline: { endpoint: "/x" + LF + "::warning::forged", method: "GET", limits: [rule] },
+      write: { endpoint: "/write", method: "PUT", limits: [rule] },
+    },
+  }, { headers: { "cache-control": "max-age=60" } });
+}`;
+
+test("probe URLs are built only from plain same-origin paths", () => {
+  const base = "https://target.example";
+  assert(checker.resolveProbeUrl(base, "/api/scan") === "https://target.example/api/scan");
+  assert(checker.resolveProbeUrl("https://target.example/app", "/api/scan") === "https://target.example/app/api/scan");
+  for (const endpoint of [
+    "@internal.example/latest/meta-data/",
+    ".attacker.example/x",
+    "//attacker.example/x",
+    "https://attacker.example/x",
+    "api/scan",
+    "/a\\b",
+    `/a${LF}b`,
+    "",
+    null,
+    42,
+  ]) {
+    assert(checker.resolveProbeUrl(base, endpoint) === null, `expected ${JSON.stringify(endpoint)} to be refused`);
+  }
+  // The refused forms really do leave the origin when concatenated.
+  assert(new URL(`${base}@internal.example/x`).host === "internal.example", "userinfo form must be an off-origin URL");
+  assert(new URL(`${base}.attacker.example/x`).host === "target.example.attacker.example", "suffix form must be an off-origin URL");
+});
+
+test("only endpoints declared GET or HEAD are probed", () => {
+  for (const method of ["GET", "get", " HEAD "]) assert(checker.isProbeableMethod(method), `${method} should be probeable`);
+  for (const method of ["POST", "post", "PUT", "PATCH", "DELETE", "GET, POST", "", null, undefined, 7]) {
+    assert(!checker.isProbeableMethod(method), `${JSON.stringify(method)} must not be probed`);
+  }
+});
+
+test("display sanitizer escapes control and bidi characters and bounds length", () => {
+  const hostile = `ok${ESC}[2K${CR}${LF}::error::forged${RLO}`;
+  const safe = checker.sanitizeForDisplay(hostile);
+  assert(!/[\x00-\x1f\x7f-\x9f]/.test(safe), "no C0, DEL, or C1 character may survive");
+  assert(!safe.includes(RLO), "bidi override must be escaped");
+  assert(safe === "ok\\u001b[2K\\u000d\\u000a::error::forged\\u202e", `unexpected escape form: ${safe}`);
+  assert(checker.sanitizeForDisplay("Level 2: café, 100 per hour") === "Level 2: café, 100 per hour", "ordinary text is unchanged");
+  const long = checker.sanitizeForDisplay("a".repeat(5000));
+  assert(long.length < 2100 && long.endsWith("[truncated]"), "long lines are truncated");
+});
+
+testAsync("cross-origin redirects are refused and their target is never requested", async () => {
+  for (const location of ["http://127.0.0.1:8080/latest/meta-data/", "https://www.target.example/api/limits", "//attacker.example/x"]) {
+    await withFetch(() => redirectTo(location), async (requests) => {
+      let error = null;
+      try {
+        await checker.fetchSameOrigin("https://target.example/api/limits");
+      } catch (caught) {
+        error = caught;
+      }
+      assert(error instanceof checker.CheckerRequestError, `redirect to ${location} must be refused`);
+      assert(error.code === "cross-origin-redirect", `unexpected code ${error.code}`);
+      assert(error.redirectedTo === new URL(location, "https://target.example").origin, "refusal must name the other origin");
+      assert(requests.length === 1, `only the original URL may be requested, saw ${JSON.stringify(requests)}`);
+      assert(requests[0].redirect === "manual", "fetch must not follow redirects on its own");
+      assert(requests[0].hasSignal, "every request must carry a timeout signal");
+    });
+  }
+});
+
+testAsync("same-origin redirects are followed, and redirect loops stop", async () => {
+  await withFetch(
+    (url) => (url.pathname === "/api/limits" ? redirectTo("/api/limits/") : Response.json({ ok: true })),
+    async (requests) => {
+      const response = await checker.fetchSameOrigin("https://target.example/api/limits");
+      assert(response.status === 200, "same-origin redirect should be followed");
+      nodeAssert.deepStrictEqual(requests.map((r) => r.url), ["https://target.example/api/limits", "https://target.example/api/limits/"]);
+    }
+  );
+  await withFetch(() => redirectTo("/loop"), async (requests) => {
+    let error = null;
+    try {
+      await checker.fetchSameOrigin("https://target.example/loop");
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error && error.code === "too-many-redirects", "a redirect loop must end in a refusal");
+    assert(requests.length <= 6, `redirect loop made ${requests.length} requests`);
+  });
+});
+
+testAsync("requests that start off the checked origin are never sent", async () => {
+  await withFetch(() => Response.json({}), async (requests) => {
+    let error = null;
+    try {
+      await checker.fetchSameOrigin("https://target.example@internal.example/x", { origin: "https://target.example" });
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error && error.code === "off-origin", "off-origin URL must be refused");
+    assert(requests.length === 0, "no request may be sent");
+  });
+});
+
+testAsync("response bodies over the size cap are refused", async () => {
+  const cap = checker.MAX_BODY_BYTES;
+  const declared = new Response("x", { headers: { "content-length": String(cap + 1) } });
+  const streamed = new Response(new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(256 * 1024));
+    },
+  }));
+  for (const response of [declared, streamed]) {
+    let error = null;
+    try {
+      await checker.readBodyCapped(response);
+    } catch (caught) {
+      error = caught;
+    }
+    assert(error && error.code === "too-large", "oversized body must be refused");
+  }
+  assert((await checker.readBodyCapped(new Response("small"))) === "small", "bodies under the cap are returned");
+});
+
+test("a hostile limits document cannot steer requests or forge output", () => {
+  const run = runCheckerAgainst(HOSTILE_LIMITS_HANDLER, ["https://target.example"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  for (const url of run.requests) {
+    assert(new URL(url).origin === "https://target.example", `request left the checked origin: ${url}`);
+  }
+  assert(run.requests.some((url) => url === "https://target.example/ok"), "the legitimate endpoint should still be probed");
+  assert(!run.requests.some((url) => url.includes("/write")), "a PUT endpoint must not be probed with GET");
+
+  const printed = run.stdout + run.stderr;
+  assert(!printed.includes(ESC) && !printed.includes(CR), "escape and carriage-return bytes must not reach the output");
+  for (const line of printed.split(LF)) {
+    assert(!/^\s*::/.test(line), `no output line may start with a workflow command: ${line}`);
+  }
+  assert(run.stdout.includes("\\u001b[2K"), "the hostile key should appear in escaped form");
+  assert(run.stdout.includes("(not a same-origin path)"), "refused endpoints should be reported");
+});
+
+test("discovery that redirects to another origin gets no level and exits 3", () => {
+  const handler = `(url) => url.host === "target.example"
+    ? new Response(null, { status: 308, headers: { location: "https://www.target.example" + url.pathname } })
+    : Response.json({ service: "s", description: "d", limits: {} })`;
+  const run = runCheckerAgainst(handler, ["https://target.example", "--json", "--min-level", "2"]);
+  assert(run.status === 3, `expected exit 3, got ${run.status}: ${run.stderr}`);
+  nodeAssert.deepStrictEqual(run.requests, ["https://target.example/api/limits", "https://target.example/.well-known/limits"]);
+  const report = JSON.parse(run.stdout);
+  assert(report.conformanceLevel === null, "a redirected service must not receive a level");
+  assert(report.redirectedTo === "https://www.target.example", "report must name the origin to rerun against");
+  assert(report.notes.some((note) => note.includes("Rerun against https://www.target.example")), "report should say what to do next");
+});
+
+test("reports do not echo bytes from a non-JSON discovery response", () => {
+  const handler = `() => new Response("ami-0abc123 internal-only-secret", { status: 200 })`;
+  const run = runCheckerAgainst(handler, ["https://target.example", "--json"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  assert(!run.stdout.includes("ami-") && !run.stderr.includes("ami-"), "response bytes must not appear in the report");
+  const report = JSON.parse(run.stdout);
+  assert(report.limitsDiscovery.every((r) => r.error === "Response body is not valid JSON"), "parse failures use a fixed message");
+  assert(report.conformanceLevel === 0, "a reachable service with no valid discovery document is Level 0");
+});
+
+test("the number of probed endpoints is bounded", () => {
+  const handler = `(url) => {
+    if (url.pathname !== "/api/limits") return new Response("no", { status: 404 });
+    const limits = {};
+    for (let i = 0; i < 200; i++) {
+      limits["e" + i] = { endpoint: "/e" + i, method: "GET", limits: [{ type: "ip-rate", maxRequests: 1, windowSeconds: 1, description: "d" }] };
+    }
+    return Response.json({ service: "s", description: "d", limits });
+  }`;
+  const run = runCheckerAgainst(handler, ["https://target.example", "--json"]);
+  assert(run.status === 0, `expected exit 0, got ${run.status}: ${run.stderr}`);
+  const probes = run.requests.filter((url) => new URL(url).pathname.startsWith("/e"));
+  assert(probes.length === checker.MAX_PROBED_ENDPOINTS * 3, `expected ${checker.MAX_PROBED_ENDPOINTS * 3} probes, saw ${probes.length}`);
+  const report = JSON.parse(run.stdout);
+  assert(report.notes.some((note) => note.includes("probe limit")), "report should say endpoints were left unprobed");
+});
+
 // ─── Summary ─────────────────────────────────────────────────────
 
-console.log("");
-console.log(`${passed + failed} tests: ${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);
+(async () => {
+  for (const [name, fn] of asyncTests) {
+    try {
+      await fn();
+      console.log(`PASS  ${name}`);
+      passed++;
+    } catch (error) {
+      console.log(`FAIL  ${name}: ${error.message}`);
+      failed++;
+    }
+  }
+
+  console.log("");
+  console.log(`${passed + failed} tests: ${passed} passed, ${failed} failed`);
+  process.exit(failed > 0 ? 1 : 0);
+})();

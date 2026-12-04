@@ -170,11 +170,13 @@ npx graceful-boundaries check https://your-service.com --min-level 2   # nonzero
 npx graceful-boundaries check https://your-service.com --check-cloaking
 ```
 
-Exit codes: `0` check completed, `1` invalid arguments or URL, `2` confirmed level below `--min-level`, `3` service unreachable. An unreachable service gets no conformance level; it is not reported as Level 0.
+Exit codes: `0` check completed, `1` invalid arguments or URL, `2` confirmed level below `--min-level`, `3` service unreachable or redirecting to another origin. Neither gets a conformance level; they are not reported as Level 0.
+
+The checker treats the service it checks as untrusted. It stays on the origin you give it: cross-origin redirects are reported, not followed, and it probes only `GET` and `HEAD` endpoints declared as plain paths, at most 10 of them. Each request times out after 15 seconds, a run after 120 seconds, and response bodies over 1 MB are refused. Human-readable output escapes control characters, so text from the service cannot rewrite a terminal or issue CI workflow commands.
 
 ![Checker output: Siteline confirms Level 4, Google confirms Level 0](imgs/checker-demo.svg)
 
-Or clone and run from the project root with `node evals/check.js <url>`. Run the unit test suite (295 tests, no dependencies):
+Or clone and run from the project root with `node evals/check.js <url>`. Run the unit test suite (307 tests, no dependencies):
 
 ```bash
 npm test
@@ -222,7 +224,7 @@ The guide pins `package.json` and `evals/check.js` with `exec-sha256`; see [docs
 
 The committed root copy and the well-known copy must remain byte-identical.
 
-The current GuideCheck implementation and all agent-facing repository surfaces are documented in [docs/agentic-surfaces.md](docs/agentic-surfaces.md). Current verification: GuideCheck reference verifier 2.0.0 (profile 2.0.0), achieved Level 3, guide SHA-256 `98a5a66cebeba56b7c2fcdb92aa981bec3975472746687d8c68073fc33d21264`, with 0 blocking findings and 0 warnings.
+The current GuideCheck implementation and all agent-facing repository surfaces are documented in [docs/agentic-surfaces.md](docs/agentic-surfaces.md). Current verification: GuideCheck reference verifier 2.0.0 (profile 2.0.0), achieved Level 3, guide SHA-256 `820db4e2ffa901a015196c71189907f44fa221a808ccbade5e832b827c5eefd3`, with 0 blocking findings and 0 warnings.
 
 ## Which level should you target?
 

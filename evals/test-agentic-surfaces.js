@@ -72,7 +72,7 @@ function countUnitTests() {
     .filter((file) => /^test-.*\.js$/.test(file))
     .reduce((count, file) => {
       const content = fs.readFileSync(path.join(evalsDir, file), "utf8");
-      return count + (content.match(/^\s*test\(/gm) || []).length;
+      return count + (content.match(/^\s*test(?:Async)?\(/gm) || []).length;
     }, 0);
   const limitsExamples = fs.readdirSync(path.join(repoRoot, "examples", "limits"))
     .filter((file) => file.endsWith(".json")).length;
@@ -554,6 +554,28 @@ test("every workflow pins actions to immutable SHAs and scopes write permissions
     const writes = [...content.matchAll(/^\s+([\w-]+): write\s*$/gm)].map((match) => match[1]).sort();
     assert.deepStrictEqual(writes, (WORKFLOW_WRITE_SCOPES[file] || []).slice().sort(), `${label} write scopes must match the reviewed allowlist`);
   }
+});
+
+test("publish workflow rejects tarball entries npm would install but the tag comparison would miss", () => {
+  const workflow = readRepoFile(".github/workflows/publish.yml");
+  const extract = workflow.indexOf('tar -xzf "release-assets/$TARBALL" -C unpacked');
+  assert(extract !== -1, "publish.yml must extract the release tarball for comparison");
+  const before = workflow.slice(0, extract);
+  // npm strips the first path component of every entry, so an entry outside
+  // package/ installs even though the comparison reads only unpacked/package/.
+  const guards = {
+    "entries outside package/": "grep -vE '^package/' tarball-entries.txt",
+    "empty, . or .. path segments": "grep -E '//|(^|/)\\.\\.?(/|$)' tarball-entries.txt",
+    "duplicate entries": "sort tarball-entries.txt | uniq -d",
+    "links and other non-regular entries": "grep -vE '^[-d]' tarball-listing.txt",
+  };
+  for (const [what, command] of Object.entries(guards)) {
+    assert(before.includes(command), `publish.yml must reject ${what} before extracting the tarball`);
+  }
+  assert(
+    (before.match(/; exit 1\n\s+fi/g) || []).length >= 5,
+    "each tarball entry guard must stop the job"
+  );
 });
 
 function expandPackageFiles(entries) {

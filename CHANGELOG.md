@@ -6,6 +6,13 @@ This project follows [Semantic Versioning](https://semver.org/). The version num
 
 ## Unreleased
 
+### Security
+- The checker no longer lets the service it checks steer its requests. It used to follow redirects to any host and build probe URLs by joining the base URL to each declared `endpoint` unchecked, so a limits document could send requests to loopback or private addresses (`"endpoint": "@internal.example/..."` changes the request host) and a non-JSON body there was partly echoed in the report. The checker now follows only same-origin redirects, probes only endpoints that are plain same-origin paths declared `GET` or `HEAD`, and reports parse failures with a fixed message. A URL whose discovery paths all redirect to another origin gets no level and exit code 3, with the origin to rerun against.
+- Checker requests are bounded: 15 seconds per request, 120 seconds per run, 1 MB per response body, and 10 probed endpoints. Before this a slow or oversized response, or a limits document listing thousands of endpoints, could hold a CI job open.
+- Human-readable checker output escapes control and bidirectional formatting characters and truncates long lines. Limit keys and endpoint strings from the checked service were printed raw, which allowed terminal escape sequences and, in GitHub Actions, forged workflow commands such as `::error::`. `--json` output was already safe.
+- `publish.yml` rejects release tarballs with entries outside `package/`, with empty, `.` or `..` path segments, with duplicate entries, or with links. npm strips the first path component of every entry whatever its name, so a tarball carrying `other/evals/check.js` beside the genuine `package/` tree passed the byte comparison against the tag and still installed the other file.
+- 12 tests cover these (307 tests): 11 in `evals/test-security.js` run the checker against a stubbed `fetch`, and one release-surface test guards the tarball entry checks. The unit test count now includes `testAsync` cases.
+
 ### Fixed
 - Checker parsers no longer throw on malformed service responses found by fuzzing. `checkRefusalBody` threw on bodies that parse to a non-object (for example `1e309`, which becomes `Infinity`) and on non-string `why`, `error`, or `detail`. `checkLimitsBody` and discovery threw on `null` or non-object limit entries, so the CLI reported a present but malformed discovery endpoint as not found. These inputs are now reported as malformed.
 - `checkHtmlRefusal` no longer takes quadratic time on hostile HTML. Its `/<link\b[^>]*>/gi` scan rescanned to the end of the input from every unclosed `<link` start: 50 KB took about 600 ms, 100 KB about 2.4 s, and 200 KB about 10 s. A hostile service could stall the checker with one large 429 page. A linear scan (`findLinkTags`, exported) selects exactly the tags the regex did and handles 10 MB in a few milliseconds. The existing 50 KB fuzz budget had been running at about 60% of its limit and failed once in local testing. Two regression tests cover it (295 tests): a 200 KB scaling test, and a differential test against the former regex.
@@ -18,6 +25,7 @@ This project follows [Semantic Versioning](https://semver.org/). The version num
 ### Changed
 - Assistant guide 2.0.3 updates only the `run-live-checker` pin for the new `evals/check.js` bytes.
 - Assistant guide 2.0.4 updates only the `run-live-checker` pin for the linear `checkHtmlRefusal` scan. GuideCheck reference verifier 2.0.0 reports Level 3, 0 blocking findings, 0 warnings.
+- Assistant guide 2.0.5 updates only the `run-live-checker` pin for the checker's network and output hardening.
 - The audit skill (`SKILL.md` version 6) no longer references files outside its audit-only ClawHub bundle. The optional checker runs as `npx graceful-boundaries check <url> --json` instead of `node evals/check.js`, and spec references link the hosted specification. ClawHub's 1.5.7 scan warned about the missing files. `MANIFEST.yaml` carries the new hash.
 
 ## [1.5.7] - 2026-11-08
