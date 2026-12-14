@@ -2,7 +2,8 @@ name: Publish to npm
 # npm trusted publishing (OIDC): no npm token is stored in this repository.
 # The npm package's trusted publisher must name this repository, this
 # workflow filename (publish.yml), and the "npm" environment. The "npm"
-# environment requires maintainer approval and accepts only v* tags.
+# environment requires maintainer approval. Every run checks out an existing
+# release tag before publishing.
 on:
   release:
     types: [published]
