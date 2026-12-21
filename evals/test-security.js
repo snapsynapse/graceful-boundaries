@@ -579,14 +579,14 @@ function redirectTo(location, status = 302) {
 }
 
 // Run the real CLI in a child process against a stubbed fetch. `handlerSource`
-// is the source of a function (url: URL) => Response. No network is used.
+// is the source of a function (url: URL, options) => Response. No network is used.
 function runCheckerAgainst(handlerSource, args) {
   const script = [
     "const requested = [];",
     `const handler = (${handlerSource});`,
     "globalThis.fetch = async (url, options = {}) => {",
     "  requested.push(String(url));",
-    "  return handler(new URL(url));",
+    "  return handler(new URL(url), options);",
     "};",
     'process.on("exit", () => process.stderr.write("@@REQUESTS@@" + JSON.stringify(requested)));',
     `process.argv = [process.argv[0], "check.js", ...${JSON.stringify(args)}];`,
@@ -602,6 +602,56 @@ function runCheckerAgainst(handlerSource, args) {
     requests: JSON.parse(result.stderr.slice(marker + "@@REQUESTS@@".length)),
   };
 }
+
+test("offline Level 4 fixture compares HTML and Markdown without claiming a refusal", () => {
+  const handler = require("./fixtures/reference-service.js").toString();
+  const run = runCheckerAgainst(handler, [ORIGIN, "--json", "--min-level", "4", "--check-cloaking"]);
+  assert(run.status === 0, run.stderr);
+  const report = JSON.parse(run.stdout);
+  assert(report.conformanceLevel === 4 && report.refusalFormat === null, "only passive Level 4 is observable");
+  const result = report.contentCloaking;
+  assert(result.htmlStatus === 200 && result.alternateStatus === 200, "both requested representations must exist");
+  assert(result.containment === 1 && !result.likelyCloaking, "matching content should pass");
+  nodeAssert.deepStrictEqual(run.requests.slice(-2), [ORIGIN + "/", ORIGIN + "/"]);
+});
+
+test("cloaking differences and fetch failures are advisory and require explicit opt-in", () => {
+  const handler = `(url, options) => {
+    if (url.pathname !== "/") return new Response(null, { status: 404 });
+    const accept = new Headers(options.headers).get("accept");
+    if (accept === "text/html") return new Response("Available public items");
+    if (accept === "text/markdown") return new Response("Different content");
+    throw new Error("Unexpected representation");
+  }`;
+  const ordinary = runCheckerAgainst(handler, [ORIGIN, "--json"]);
+  assert(ordinary.status === 0 && !ordinary.requests.includes(ORIGIN + "/"), "default check must not fetch variants");
+  const args = [ORIGIN, "--json", "--check-cloaking"];
+  const mismatch = runCheckerAgainst(handler, args);
+  const report = JSON.parse(mismatch.stdout);
+  assert(mismatch.status === 0 && report.conformanceLevel === 0, "advisory must preserve the level");
+  assert(report.contentCloaking.likelyCloaking && report.contentCloaking.containment === 0, "detect disjoint text");
+  const failure = runCheckerAgainst(`(url, options) => {
+    if (options.headers.Accept === "text/markdown") throw new Error("offline");
+    return (${handler})(url, options);
+  }`, args);
+  const failed = JSON.parse(failure.stdout);
+  assert(failure.status === 0 && failed.contentCloaking === null, "an unavailable comparison must not pass");
+  assert(failed.notes.some(note => note.includes("Could not run content cloaking check")), "disclose failure");
+});
+
+test("retired discovery paths fail a positive level gate and match the negative control", () => {
+  const { verifyRetiredReference } = require("../scripts/verify-retired-reference.js");
+  const run = runCheckerAgainst(`url => new Response(null, { status: url.pathname === "/api/limits" ? 410 : 404 })`,
+    ["https://siteline.to", "--json", "--min-level", "4"]);
+  assert(run.status === 2, "retired service must not pass a Level 4 gate");
+  const report = JSON.parse(run.stdout);
+  verifyRetiredReference(report);
+  for (const change of [{ target: ORIGIN }, { reachable: false }, { conformanceLevel: 4 }, { limitsDiscovery: [] }]) {
+    nodeAssert.throws(() => verifyRetiredReference({ ...report, ...change }));
+  }
+  report.limitsDiscovery[0].status = 503;
+  nodeAssert.throws(() => verifyRetiredReference(report));
+});
 
 const HOSTILE_LIMITS_HANDLER = `(url) => {
   const ESC = String.fromCharCode(0x1b), CR = String.fromCharCode(0x0d), LF = String.fromCharCode(0x0a);
@@ -659,6 +709,11 @@ test("display sanitizer escapes control and bidi characters and bounds length", 
   assert(!safe.includes(RLO), "bidi override must be escaped");
   assert(safe === "ok\\u001b[2K\\u000d\\u000a::error::forged\\u202e", `unexpected escape form: ${safe}`);
   assert(checker.sanitizeForDisplay("Level 2: café, 100 per hour") === "Level 2: café, 100 per hour", "ordinary text is unchanged");
+  // A data field named toString can prevent conversion, even inside an array.
+  for (const value of [Object.create(null), { toString: null }, ["private", { toString: 0 }]]) {
+    assert(checker.sanitizeForDisplay(value) === "[unprintable]", "conversion failure must expose only the placeholder");
+  }
+  assert(checker.sanitizeForDisplay(42) === "42", "ordinary numeric output is unchanged");
   const long = checker.sanitizeForDisplay("a".repeat(5000));
   assert(long.length < 2100 && long.endsWith("[truncated]"), "long lines are truncated");
 });

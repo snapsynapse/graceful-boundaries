@@ -1,3 +1,7 @@
 # Classify eval suite as tooling so GitHub language stats reflect
 # that this is a specification project, not a JavaScript library
 evals/*.js linguist-generated
+
+# Signed release fixtures must retain the exact authenticated bytes.
+evals/fixtures/release-signature/SHA256SUMS -text
+evals/fixtures/release-signature/SHA256SUMS.sig -text

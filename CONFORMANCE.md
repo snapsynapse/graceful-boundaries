@@ -29,7 +29,7 @@ A passing run reports the highest level the service satisfies. The verifier is t
 
 ## Test suite
 
-`evals/` ships 335 tests across 13 files:
+`evals/` ships 342 tests across 13 files:
 
 | File | Coverage |
 |---|---|
@@ -49,15 +49,17 @@ A passing run reports the highest level the service satisfies. The verifier is t
 
 Run all: `npm test`. No npm dependencies — vanilla Node.js.
 
-## Reference implementation
+## Reference checks
 
-Siteline (https://siteline.to/) is the canonical Level 4 reference implementation.
+The [offline fixture](evals/fixtures/reference-service.js) exercises discovery and proactive headers through the checker. Run it with the security suite from the repository root.
 
+Literal
 ```bash
-node evals/check.js https://siteline.to
+node evals/test-security.js
 ```
+The test expects passive Level 4 and no observed refusal. It does not establish adoption or prove how a deployed service handles refusals.
 
-When proposing a normative change that would alter Siteline's level, coordinate the release with Siteline so the reference stays current.
+[Siteline](https://siteline.to/) is a historical example. Its December 21, 2026 check returned Level 0. The manual retirement check verifies the recorded 410 and 404 responses. A changed response needs review. No live Level 4 service is required for a release.
 
 ## Independent verifiers
 

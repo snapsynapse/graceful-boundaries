@@ -29,9 +29,9 @@ Discernible from README, spec, and docs:
 
 - **Precise and standards-flavored.** Normative language follows RFC 2119 (MUST / SHOULD / MAY). Claims are concrete and testable.
 - **Problem-first.** Sections open by naming the failure (blind retries, waste compounding with agents) before the remedy.
-- **Show, don't assert.** Heavy use of real `curl` commands and JSON response bodies, verified against the Siteline reference implementation. Prefer worked examples over abstract description.
+- **Show, don't assert.** Heavy use of real `curl` commands and JSON response bodies, with historical examples from the retired Siteline implementation. Prefer worked examples over abstract description.
 - **No hype, no emoji.** Plain declarative prose. Complementary-not-replacement framing toward existing standards.
-- **Adoption-oriented.** Recurring "adopt in an afternoon", "which level should you target" framing that lowers the barrier to implementing.
+- **Practical.** Show how to choose a level and check it. Avoid unmeasured time or traffic claims.
 
 ## Key URLs
 
@@ -40,14 +40,14 @@ Discernible from README, spec, and docs:
 - Schemas: https://gracefulboundaries.dev/schema/
 - Assistant guide: https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 - Repo: https://github.com/snapsynapse/graceful-boundaries
-- Reference implementation (Level 4): https://siteline.to/
+- Retired reference implementation (historical Level 4): https://siteline.to/
 - Audit skill on ClawHub: https://clawhub.ai/snapsynapse/skills/graceful-boundaries
 - Parent org: https://paice.work/ (PAICE.work PBC — public benefit corporation)
 - Sibling PAICE projects: GuideCheck (https://guidecheck.org/), Skill Provenance (https://skillprovenance.dev/)
 
 ## Current status
 
-- Spec version **1.5.8** (maintenance release; no normative changes since 1.3/1.4). Pending work is recorded under `CHANGELOG.md` `## Unreleased`.
-- Actively maintained: clean working tree, tests green in CI on every push/PR.
+- Spec version **1.5.9** (maintenance release; no normative changes since 1.3/1.4). Pending work is recorded under `CHANGELOG.md` `## Unreleased`.
+- Inactive. Maintenance is discretionary. Verify the working tree and CI for the commit under review.
 - License: **CC-BY-4.0** for the spec/content; MIT for the checker code (`LICENSE-SPEC` / `LICENSE`).
 - Open questions and deferred ideas are tracked in `INTENT.md` and `docs/roadmap.md`.

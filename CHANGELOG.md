@@ -6,6 +6,21 @@ This project follows [Semantic Versioning](https://semver.org/). The version num
 
 ## Unreleased
 
+## [1.5.9] - 2026-12-21
+
+This is the final planned patch. It preserves the conformance levels, required fields and dependency-free checker. Version 1.5.8 remains the first release with the request-origin protections.
+
+### Security and reliability
+
+- Added a fail-closed publisher signature check before the npm workflow reads release checksums or extracts the archive. The inline verifier pins the already recorded public signing key and does not require a new verifier in prior tag checkouts. Two regression tests exercise verification order and the signed 1.5.8 manifest with changed, missing and invalid inputs.
+- Clarified the public 1.5.8 upgrade guidance, the checker's network isolation limits and trusted-proxy configuration for the middleware examples.
+- Documented Inactive status and the 1.5.9 reference paths. Replaced scheduled adopter monitoring with a manual Siteline retirement check and retained six scheduled Siteline reports from November 9 through December 15.
+- Updated the builder skill to version 3 for the GuideCheck CLI invocation. The specification describes Siteline as historical. Normative requirements are unchanged.
+- Fixed an exception in the exported `sanitizeForDisplay` helper when a value cannot be converted to text. The checker uses a fixed placeholder and keeps the existing escaping and length limits. Extended the display regression test and updated the checker pin in guide 2.0.7.
+- Enabled strict mode in the checker and CLI. Guide 2.0.9 pins the checker and package metadata for 1.5.9. CI treats Node deprecations as errors.
+- Added offline coverage of passive Level 4, content variants, the retired service, reporting links and strict mode. The Node suite now has 342 tests. Three separate Python checks exercise the FastAPI example.
+- Clarified how to report problems, contribute code under MIT and contribute prose under CC BY 4.0.
+
 ## [1.5.8] - 2026-12-03
 
 ### Security

@@ -1,23 +1,21 @@
 # Roadmap
 
-Proposed enhancements for future versions of Graceful Boundaries. These were identified during the v1.1 cycle but deferred to avoid scope expansion before adoption validates the core spec.
+## Inactive at 1.5.9
 
-The current evidence plan is documented in [adoption-validation.md](adoption-validation.md). New normative fields remain gated on repeated implementation evidence.
+Version 1.5.9 is the final planned patch. No further release or feature work is scheduled. The [maintenance record](../ops/maintenance.md) covers distribution and security follow-up. The specification, CLI, Action and examples remain available. A concrete security or compatibility issue can justify a targeted fix.
 
-## Next: Maintenance and Adoption Evidence
+| Proposal | Disposition |
+|---|---|
+| New fields, multiple budgets and agent hints | Deferred. Reopen only for repeated implementation problems that existing guidance cannot address. |
+| Action and Commercial Boundaries | Keep the drafts optional. Require two implementers to validate the fields and threat model before reconsidering. |
+| Adoption study and outreach | Paused. The [ledger](adoption-evidence.md) records one portfolio service and no independent registered adopter. A repeated check of Siteline counts once. |
+| Retry reduction | Unmeasured. The [benchmark](benchmark.md) is a design. It provides no basis for a performance claim. |
+| Tutorial, expanded examples and stack-specific advice | Deferred. Keep the [implementation guide](implementation-guide.md), [worked examples](../examples/) and [conformance guide](../CONFORMANCE.md) available. |
+| DOI and external program enrollment | Outside the sunset scope. Keep [citation metadata](citation.md) and the existing approval gates in [INTENT](../INTENT.md). |
 
-Releases 1.5.5 and 1.5.6 delivered the packaging, CI, signing, and citation maintenance tranche. Remaining delivery decisions and ongoing adoption work are tracked in [the maintenance queue](../ops/maintenance.md). Status as reconciled on 2026-11-08:
+The proposals below preserve design context. Only [spec.md](../spec.md) defines requirements.
 
-| Priority | Work | Status and evidence |
-|---|---|---|
-| 1 | Correct ClawHub upload inventory and MIT-0 consumer licensing, normalize npm metadata, and refresh CI runtimes and action pins | Delivered in 1.5.5; exact-commit CI for 1.5.6 ran without action-runtime warnings |
-| 2 | Verify signed delivery objects and the moving `v1` pointer | Delivered in 1.5.6: GitHub reports the signed `v1.5.6` and moved `v1` tags valid; object IDs are in the [maintenance queue](../ops/maintenance.md) |
-| 3 | Review Scorecard findings and publish specification-first citation metadata | Trust review done; `CITATION.cff` is on the default branch and GitHub's "Cite this repository" control renders. The settings proposal and hosted Scorecard workflow await maintainer approval |
-| 4 | Collect real adoption and caller-behavior evidence | Open: one registered service. See the [adoption ledger](adoption-evidence.md) and [benchmark design](benchmark.md), with results kept distinct from planned work |
-
-Zenodo connection and DOI publication remain pending creator and archive-scope decisions in [citation guidance](citation.md). OpenSSF Best Practices remains deferred until the GuideCheck pilot supplies a reusable evidence pattern. Neither is a prerequisite for collecting implementation evidence. External outreach follows `INTENT.md` approval and maintainer-fit gates; directory indexing does not count as an independent implementation.
-
-## Current: Action Boundaries
+## Optional draft for Action Boundaries
 
 Graceful Boundaries 1.3 introduced optional extension discovery and a non-normative Action Boundaries draft. The core Level 1 through Level 4 conformance model remains unchanged.
 
@@ -34,7 +32,7 @@ Commercial Boundaries is the first Action Boundaries profile. It focuses on whet
 
 The draft lives in [action-boundaries.md](action-boundaries.md). It should remain optional until real implementers validate the field names and threat model.
 
-## Future Candidate: Expanded Limit Taxonomy
+## Deferred proposal for Expanded Limit Taxonomy
 
 ### Quota and cost-based limits
 
@@ -62,7 +60,7 @@ Graceful Boundaries 1.4 adds optional metadata for common quota, cost, size, tok
 
 **Current status:** Added as optional metadata in 1.4. The request-per-window model still covers the majority of real-world rate limits, and quota or cost metadata should stay optional until adoption validates the field names.
 
-## Future Candidate: Multi-Limit Interactions
+## Deferred proposal for Multi-Limit Interactions
 
 ### Cascade limit disclosure
 
@@ -84,9 +82,9 @@ The `limitType` field tells agents which specific limit was exceeded, enabling s
 
 When an endpoint enforces multiple overlapping limits, Graceful Boundaries 1.4 clarifies that `RateLimit: remaining=N` should report the most constraining active limit. Future work may define an extension for reporting multiple simultaneous budgets.
 
-**Why deferred:** These are advanced scenarios that matter at scale but add complexity for initial adopters. The current spec works for the common case (one primary limit per endpoint).
+**Why deferred:** These are advanced scenarios that matter at scale but add complexity for initial adopters. The specification covers the common case (one primary limit per endpoint).
 
-## Future Candidate: Agent-Oriented Enhancements
+## Deferred proposal for Agent-Oriented Enhancements
 
 ### Stack-specific next-step guidance
 
@@ -117,7 +115,7 @@ When an agent processing a batch gets a 429, it does not know by how much the re
 
 ## Documentation
 
-Security examples for SC-2 through SC-6 and the offline-versus-live eval workflow are part of the maintained documentation set. Citation delivery and adoption evidence remain open as sequenced above. `llms-full.txt` is generated from the specification sources; see `INTENT.md`.
+The documentation includes security examples for SC-2 through SC-6 and the offline and live evaluation procedures. `llms-full.txt` is generated from the specification sources; see `INTENT.md`.
 
 ## Completed
 

@@ -31,7 +31,7 @@ Graceful Boundaries is an open specification (CC-BY-4.0) for how services commun
 2. When you do refuse, explain what happened, why, and what to do next (structured refusal)
 3. Offer alternatives -- a cached result, a different endpoint, an upgrade path (constructive guidance)
 
-Four conformance levels from "structured refusal" to "proactive headers on every success response." An eval suite validates any public API. A reference implementation demonstrates all four levels.
+Four conformance levels from "structured refusal" to "proactive headers on every success response." The checker inspects discovery and proactive headers. Historical examples illustrate all four levels.
 
 Version 1.5 keeps the conformance model stable and adds an npx checker, JSON Schemas, middleware examples, CI gates, an agent compliance suite, and adopter validation tooling.
 

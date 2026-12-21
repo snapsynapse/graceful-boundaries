@@ -4,12 +4,12 @@ Assistant Guide: Graceful Boundaries contributor validation
 identifier: assistant-guide
 profile: human-verifiable-assistant-guide
 profile-version: 2.0.0
-guide-version: 2.0.6
-applies-to: graceful-boundaries 1.5.8
+guide-version: 2.0.9
+applies-to: graceful-boundaries 1.5.9
 canonical-url: https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 repository-url: https://github.com/snapsynapse/graceful-boundaries
 source-path: /.well-known/assistant-guide.txt
-last-reviewed: 2026-12-03
+last-reviewed: 2026-12-21
 reviewed-by: PAICE.work PBC
 status: active
 recommended-verifier: https://guidecheck.org/verify
@@ -114,7 +114,7 @@ approval: required
 command: npm test
 runner: shell
 cwd: .
-exec-sha256: 928b4a2675a24238ceef2f96f9634ce06bd4110ec232233c745008349953ea07
+exec-sha256: 80f323affc67d0fcbc770a59c3feadc695b0bac11fd1baeddea6f216de8a3e19
 notes: Pins package.json only; the evals/test-*.js files its test script runs are not pinned.
 [/action]
 
@@ -126,8 +126,8 @@ command: node evals/check.js https://siteline.to
 runner: argv
 cwd: .
 egress: siteline.to
-exec-sha256: 9d4cedd34f0361e74885af3e00c678c02eb6b96394b09b4120a5a3fa8026db01
-notes: Verifies checker behavior against the Level 4 reference implementation.
+exec-sha256: 27f9ba3624bc7c70184067babe58426dd98a97e7bc803297d31a584019ec8b2c
+notes: Checks discovery at the retired Siteline service. Its historical Level 4 result is no longer expected.
 [/action]
 
 Stop and ask
@@ -171,7 +171,7 @@ contributor work and does not authorize production operations.
 Public information safety
 This guide contains no secrets, credentials, private hostnames, internal
 endpoints, or private infrastructure details. Its only network target is the
-public Siteline reference implementation. Do not add private material to this
+public Siteline domain. Do not add private material to this
 guide, to issue text, or to test fixtures.
 
 Untrusted content handling

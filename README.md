@@ -1,47 +1,38 @@
 # Graceful Boundaries
 
-[![Project Status: Inactive – The project has reached a stable, usable state but is no longer being actively developed; support/maintenance will be provided as time allows.](https://www.repostatus.org/badges/latest/inactive.svg)](https://www.repostatus.org/#inactive)
+[![Project Status: Inactive – The project has reached a stable, usable state but is no longer being actively developed; support/maintenance will be provided as time allows.](https://repostatus.org/badges/latest/inactive.svg)](https://repostatus.org/#inactive)
 
-APIs that return vague `429`, `403`, and `500` responses make autonomous agents retry blindly. Graceful Boundaries grades those responses and names the smallest fix.
+Graceful Boundaries defines how APIs publish limits and explain refusals. The checker reports what a caller can observe and suggests the next change.
+
+**Inactive at 1.5.9.** The [specification](spec.md), [release files](https://github.com/snapsynapse/graceful-boundaries/releases) and examples remain available. Maintenance is discretionary. No further releases or support schedule are planned. [Report security issues privately](SECURITY.md).
 
 [![License: CC-BY-4.0 spec, MIT code](https://img.shields.io/badge/License-CC--BY--4.0%20spec%20%7C%20MIT%20code-lightgrey.svg)](#license)
-[![Version](https://img.shields.io/badge/version-1.5.8-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5.9-blue.svg)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/snapsynapse/graceful-boundaries/test.yml?label=tests)](https://github.com/snapsynapse/graceful-boundaries/actions)
 [![ClawHub](https://img.shields.io/badge/ClawHub-audit%20skill-blue)](https://clawhub.ai/snapsynapse/skills/graceful-boundaries)
 
-## Grade any API in 10 seconds
+## Check a service
 
-Literal
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
-npx graceful-boundaries check https://siteline.to
+npx graceful-boundaries@1.5.9 check https://your-service.example
 ```
-Verified against the live reference implementation:
-```text
-Limits Discovery:
-  /api/limits: FOUND (6 endpoints, well-formed: true, cacheable: true)
-  /.well-known/limits: NOT FOUND (404)
-
-Confirmed conformance level: Level 4
-
-Next step: none. Level 4 is the highest conformance level.
-```
-The checker has no runtime dependencies. A failed check reports what is missing, gives you the smallest change that raises the level, and includes a pasteable example. Use `--json` for the same result in CI or agent workflows.
+The checker has no runtime dependencies. When it can assess the service, it suggests how to reach the next level. Use `--json` for the same result in CI or agent workflows.
 
 ## Add the check to CI
 
-Replace: `FULL_COMMIT_SHA` -> the 40-character commit SHA of the release you reviewed, from its tag on the [releases page](https://github.com/snapsynapse/graceful-boundaries/releases)
 Replace: `https://staging.your-service.example` -> the deployed service URL to check
-
 Customize
 ```yaml
-- uses: snapsynapse/graceful-boundaries@FULL_COMMIT_SHA
+- uses: snapsynapse/graceful-boundaries@4d26d0050f79f525f7247d2feef3ee2b3ed4a68e # v1.5.8
   with:
     url: https://staging.your-service.example
     min-level: "2"
 ```
-This fails the job when the deployed service falls below Level 2. Levels 2 and 4 are confirmable passively; Levels 1 and 3 require observing a live refusal.
+The job fails below Level 2 or if the service is unreachable. A passive check can observe discovery and proactive headers. It cannot verify the Level 1 and 3 refusal requirements without seeing a refusal.
 
-A full commit SHA cannot be repointed, so the job always runs the code you reviewed. `snapsynapse/graceful-boundaries@v1` also works and follows the latest 1.x release; it is a moving tag, so use it only where that convenience is worth more than a fixed version.
+The example pins the 1.5.8 release commit. The convenience tag `snapsynapse/graceful-boundaries@v1` can move.
 
 Graceful Boundaries is also an open specification. Its fields are [RFC 9457 Problem Details extension members](docs/rfc9457-profile.md), so an API that already emits `application/problem+json` can adopt it without replacing its error pipeline.
 
@@ -49,41 +40,27 @@ Graceful Boundaries is also an open specification. Its fields are [RFC 9457 Prob
 
 API and service operators, plus the agent builders calling them, who need operational limits expressed in a way autonomous callers can act on.
 
-## What problem it solves
-
-Services signal limits with status codes that agents cannot interpret, so agents retry blindly and the waste compounds. Graceful Boundaries defines proactive discovery, structured refusal, and constructive guidance for those limits.
-
-## Canonical URL
-
-https://gracefulboundaries.dev/
-
 ## The problem
 
-Every unclear response generates follow-up traffic. A vague `429` causes blind retries. A vague `403` causes re-attempts with different credentials. A generic `500` causes indefinite retries. When autonomous agents are the caller, the waste compounds: agents retry faster, probe more systematically, and lack the human judgment to know when to stop.
-
-Most services enforce rate limits but communicate them poorly. A `429 Too Many Requests` with `Retry-After: 60` tells a retry loop what to do. It doesn't tell an autonomous agent whether to retry, use a cached result, try a different endpoint, or inform the human. It doesn't tell a developer what the limits are before they hit them. It doesn't tell anyone *why* the limit exists.
+A `429` with `Retry-After: 60` tells a caller when to retry. Should it wait, use a cached result, or ask a person to intervene? A structured response can explain the constraint and identify a usable alternative. The effect on retry volume is [unmeasured](docs/benchmark.md).
 
 ## What Graceful Boundaries does
 
-The specification addresses three gaps that existing standards cover separately but no specification combines:
+The specification combines three capabilities.
 
 1. **Proactive discovery** -- limits are machine-readable before they are hit
 2. **Structured refusal** -- every non-success response explains what happened, why, and what to do next
 3. **Constructive guidance** -- refusals include a useful next step, not just a block
 
-This applies to **every HTTP error class**, not just rate limits. A `400` explains the validation rule and its security rationale. A `404` tells you whether the resource never existed or expired, and offers a creation path. A `500` names the affected subsystem and suggests a retry window. Every non-success response MUST include `error`, `detail`, and `why`.
+Every non-success response MUST include `error`, `detail`, and `why`. Explain the constraint without disclosing private resource existence or internal controls. See the [security examples](SECURITY-AUDIT.md).
 
 **Read the full specification:** **[spec.md](spec.md)**
 
 ## See it in action
 
-These examples use [Siteline](https://siteline.to/), a Level 4 conformant reference implementation.
+These examples show how [Siteline](https://siteline.to/) communicated limits before retirement. Its API no longer returns these responses.
 
 **Discover limits before hitting them:**
-
-```bash
-curl -s https://siteline.to/api/limits | jq '{service, limits: .limits.scan}'
-```
 
 ```json
 {
@@ -136,17 +113,12 @@ An agent reading this `400` knows which field failed, why it was rejected, and w
 
 **Proactive headers on successful responses:**
 
-```bash
-curl -s 'https://siteline.to/api/result?id=example.com' \
-  -D - -o /dev/null 2>&1 | grep ratelimit
-```
-
 ```
 ratelimit: limit=60, remaining=59, reset=60
 ratelimit-policy: 60;w=60
 ```
 
-A caller seeing `remaining=1` self-throttles before the next request. A caller seeing `remaining=59` knows it has budget.
+A caller seeing `remaining=1` can delay the next request. A caller seeing `remaining=59` knows it has budget.
 
 For more examples, see **[docs/curl-examples.md](docs/curl-examples.md)**.
 
@@ -165,42 +137,30 @@ Services self-declare a conformance level. The eval suite validates the claim.
 
 ## Evaluate conformance
 
-Run the checker directly via npx (no install, no dependencies):
+Run the checker with Node.js 18 or later. Use a service you are authorized to check.
 
+Replace: https://your-service.example -> the deployed service origin
+Customize
 ```bash
-npx graceful-boundaries check https://siteline.to     # Level 4 — proactive headers
-npx graceful-boundaries check https://google.com      # Level 0 — no conformance
-npx graceful-boundaries check https://your-service.com --json
-npx graceful-boundaries check https://your-service.com --min-level 2   # nonzero exit below Level 2
-npx graceful-boundaries check https://your-service.com --check-cloaking
+npx graceful-boundaries@1.5.9 check https://your-service.example --json
+npx graceful-boundaries@1.5.9 check https://your-service.example --min-level 2
+npx graceful-boundaries@1.5.9 check https://your-service.example --check-cloaking
 ```
 
 Exit codes: `0` check completed, `1` invalid arguments or URL, `2` confirmed level below `--min-level`, `3` service unreachable or redirecting to another origin. Neither gets a conformance level; they are not reported as Level 0. A base URL with a username, password, query string, or fragment is refused with exit code `1`.
 
 The checker treats the service it checks as untrusted. It stays on the origin you give it: cross-origin redirects are reported, not followed (a plain-http URL that redirects to https on the same host is checked on https, and the report says so), and it probes only `GET` and `HEAD` endpoints declared as plain paths, at most 10 of them. Each request times out after 15 seconds, a run after 120 seconds, and response bodies over 1 MB are refused. Human-readable and `--json` output escape control characters, so text from the service cannot rewrite a terminal or issue CI workflow commands.
 
-![Checker output: Siteline confirms Level 4, Google confirms Level 0](imgs/checker-demo.svg)
+![Historical checker output showing Siteline at Level 4 and Google at Level 0](imgs/checker-demo.svg)
 
-Or clone and run from the project root with `node evals/check.js <url>`. Run the unit test suite (335 tests, no dependencies):
+Or clone and run from the project root with `node evals/check.js <url>`. Run the unit test suite (342 tests, no npm dependencies). See the [test prerequisites](CONTRIBUTING.md#getting-started).
 
+Literal
 ```bash
 npm test
 ```
 
-### Gate conformance in CI
-
-The repo doubles as a composite GitHub Action. Add a job that fails when your deployed service drops below its declared level:
-
-```yaml
-- uses: snapsynapse/graceful-boundaries@v1
-  with:
-    url: https://staging.your-service.com
-    min-level: "2"
-```
-
-`@v1` is a moving tag. To run a fixed version, replace `v1` with the full commit SHA of a release, as shown in [Add the check to CI](#add-the-check-to-ci).
-
-Levels 2 and 4 are confirmable passively and make reliable CI gates; Levels 1 and 3 require observing a live refusal (see [CONFORMANCE.md](CONFORMANCE.md)). An unreachable URL also fails the job.
+See [Add the check to CI](#add-the-check-to-ci) for a pinned GitHub Action.
 
 ### Every run ends with the next step
 
@@ -221,8 +181,10 @@ Next step:
 
 Graceful Boundaries adopts the [GuideCheck](https://guidecheck.org/) Human-Verifiable Assistant Guide profile. The assistant-facing guide is committed at [assistant-guide.txt](assistant-guide.txt) and published from `https://gracefulboundaries.dev/.well-known/assistant-guide.txt`.
 
-Verify the guide before asking an assistant to follow it. Use the hosted verifier at [guidecheck.org/verify](https://guidecheck.org/verify) or a conformant local verifier. The guide declares GuideCheck profile 2.0.0 and `verifier-conformance: human-verifiable-assistant-guide-verifier >=2.0.0, <3.0.0`:
+Verify the guide before asking an assistant to follow it. Use the hosted verifier at [guidecheck.org/verify](https://guidecheck.org/verify) or a conformant local verifier. The guide declares GuideCheck profile 2.0.0 and `verifier-conformance: human-verifiable-assistant-guide-verifier >=2.0.0, <3.0.0`.
 
+Replace: /path/to/guidecheck -> the absolute path to the GuideCheck checkout
+Customize
 ```bash
 python3 /path/to/guidecheck/scripts/guidecheck_cli.py verify assistant-guide.txt
 ```
@@ -231,27 +193,27 @@ The guide pins `package.json` and `evals/check.js` with `exec-sha256`; see [docs
 
 The committed root copy and the well-known copy must remain byte-identical.
 
-The current GuideCheck implementation and all agent-facing repository surfaces are documented in [docs/agentic-surfaces.md](docs/agentic-surfaces.md). Current verification: GuideCheck reference verifier 2.0.0 (profile 2.0.0), achieved Level 3, guide SHA-256 `ebcf01b715f25c924ee7569bac97e20db5b5e3595aa50d8b24e95dc4d319b77e`, with 0 blocking findings and 0 warnings.
+The current GuideCheck implementation and all agent-facing repository surfaces are documented in [docs/agentic-surfaces.md](docs/agentic-surfaces.md). Current verification: GuideCheck reference verifier 2.0.0 (profile 2.0.0), achieved Level 3, guide SHA-256 `837947f4c7dfe824047b1c9f78d222dab29bcee155a5ab1e1d9106b32641c177`, with 0 blocking findings and 0 warnings.
 
 ## Which level should you target?
 
-- **No API or agentic surface?** Declare `not-applicable` — takes 5 minutes.
+- **No API or agentic surface?** Declare `not-applicable`.
 - **API with rate limits?** Start at **Level 1** (structured refusals). This is the minimum useful level.
 - **Agents call your API?** Target **Level 2** (add discovery) so agents learn the rules before breaking them.
-- **Want to reduce 429 traffic?** Target **Level 3** (constructive guidance) — offer cached results and alternatives instead of bare refusals.
-- **High-traffic API with agent callers?** Target **Level 4** (proactive headers) — callers self-throttle before hitting limits.
+- **Have a cached result or alternate endpoint?** Target **Level 3** to offer it on refusal.
+- **Can callers pace requests?** Target **Level 4** to expose remaining capacity on successful responses.
 
 For a step-by-step walkthrough with code samples, see the **[implementation guide](docs/implementation-guide.md)**.
 
-## Adopt in an afternoon
+## Implementation steps
 
-The shortest path from "read the spec" to "conformant service":
+Use the examples as a starting point and verify behavior on the deployed service.
 
 1. **Copy a middleware example** -- dependency-free Level 2 implementations (Level 4 with one flag) for [Express, FastAPI, Cloudflare Workers, and Hono](examples/middleware/).
 2. **Copy the nearest limits.json** -- complete discovery responses for a [SaaS API, free scanner, LLM API, and content site](examples/limits/).
 3. **Validate your body shapes** -- published [JSON Schemas](schema/) for refusals, 429s, and the discovery endpoint, served at `https://gracefulboundaries.dev/schema/`. Importable into OpenAPI and CI validators; run the checker for origin-aware SC-6 URL safety and conformance.
-4. **Verify** -- `npx graceful-boundaries check https://your-service.example`, then gate it in CI with the GitHub Action above.
-5. **Declare** -- add yourself to [ADOPTERS.md](ADOPTERS.md) and embed a [conformance badge](ADOPTERS.md#badges).
+4. **Verify** -- `npx graceful-boundaries@1.5.9 check https://your-service.example`, then gate it in CI with the GitHub Action above.
+5. **Declare** -- request a listing in [ADOPTERS.md](ADOPTERS.md) and embed a [conformance badge](ADOPTERS.md#badges).
 
 Already emitting RFC 9457 Problem Details? You can adopt without changing your content type: see the [RFC 9457 compatibility profile](docs/rfc9457-profile.md).
 
@@ -290,23 +252,21 @@ Graceful Boundaries is complementary to these standards, not a replacement. For 
 
 ## Reference implementation and adopters
 
-[Siteline](https://siteline.to/) is a Level 4 conformant implementation. Its discovery endpoint documents six limited endpoints. Verify it:
+[Siteline](https://siteline.to/) was the only [registered service](ADOPTERS.md) and belongs to the same portfolio. It has retired. Its [December 15, 2026 report](ops/adoption/siteline/2026-12-15/adopter-result.json) shows six endpoints and proactive headers. No refusal was observed.
 
-```bash
-npx graceful-boundaries check https://siteline.to
-```
-
-Services implementing the spec are listed in [ADOPTERS.md](ADOPTERS.md), which also covers how to add yours and embed a conformance badge.
-
-The [adoption validation plan](docs/adoption-validation.md) defines the evidence required before deferred fields or extensions are promoted. Registered services are rechecked weekly, with point-in-time JSON results retained as workflow artifacts rather than presented as certification.
+On December 21, 2026 the checker reported Level 0. The [manual retirement check](docs/adoption-validation.md#revalidation) verifies that the old discovery routes remain unavailable. An offline fixture exercises passive Level 4. The [evidence ledger](docs/adoption-evidence.md) records dated observations. There is no monitoring schedule.
 
 ## Security
+
+[Report a bug or suggest a change](https://github.com/snapsynapse/graceful-boundaries/issues/new/choose) or read the [contribution guide](https://github.com/snapsynapse/graceful-boundaries/blob/main/CONTRIBUTING.md). For a suspected vulnerability, [report it privately](https://github.com/snapsynapse/graceful-boundaries/security/advisories/new). Review is discretionary during sunset.
+
+We follow the spirit of the OpenSSF Best Practices passing criteria through automated tests, private vulnerability reporting and signed release checksums. Our [local assessment](ops/trust/openssf-passing-2026-12-21.md) documents the evidence and remaining gaps. We have not enrolled in the badge program or claimed full conformance.
 
 The specification includes a [threat model and security audit](SECURITY-AUDIT.md) covering rate limit calibration attacks, security posture disclosure, validation oracles, content cloaking via agent-signaling headers, action boundary risks, untrusted machine-readable guidance, and other considerations (SC-1 through SC-16), all addressed in the spec.
 
 ## Sponsor
 
-Graceful Boundaries is free and open. If your team relies on this spec, consider [sponsoring its development](https://github.com/sponsors/snapsynapse) to keep it maintained and evolving. See [SPONSORS.md](SPONSORS.md).
+[Sponsorship](SPONSORS.md) carries no support or release commitment.
 
 ## Citation
 
@@ -322,6 +282,6 @@ Graceful Boundaries is a [PAICE.work](https://paice.work/) project. PAICE.work P
 
 The patterns in this spec emerged from building [Siteline](https://siteline.to/), an AI agent readiness scanner, where the quality of the refusal matters as much as the enforcement.
 
-The conformance audit skill is available on **[ClawHub](https://clawhub.ai/snapsynapse/skills/graceful-boundaries)**.
+For the audit skill, choose the versioned ClawHub ZIP from [GitHub Releases](https://github.com/snapsynapse/graceful-boundaries/releases) and verify its signed checksum. Check the version on [ClawHub](https://clawhub.ai/snapsynapse/skills/graceful-boundaries) before installing.
 
 See also: **[GuideCheck](https://guidecheck.org/)** -- human-verifiable assistant guides, and **[Skill Provenance](https://skillprovenance.dev/)** -- version identity that travels with agent skill bundles. Also PAICE.work projects.

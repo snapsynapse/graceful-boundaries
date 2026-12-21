@@ -4,15 +4,21 @@ Status: Authoritative for the Graceful Boundaries standard.
 Project status: Inactive (repostatus.org), as of 2026-12-10.
 Scope: Standards-level strategy for this component. Portfolio-level strategy lives in the PAICE Foundation INTENT. Where this document and a higher-scope document disagree, the higher scope wins for portfolio questions and this document wins for standard-level questions.
 
+## Inactive scope
+
+Keep the public specification, checker, Action, examples, schemas, badges and domain usable at 1.5.9. The repository stays unarchived. Maintenance is discretionary. No further releases, monitoring schedule or response deadline are planned. Keep private security reporting and automated checks available. Reconsider changes only for a concrete security, compatibility or implementation need.
+
+The [roadmap](docs/roadmap.md) records deferred ideas. The [maintenance record](ops/maintenance.md) separates remaining owner decisions from delivered work.
+
 ## What this standard is
 
-Graceful Boundaries specifies how services communicate operational limits to humans and autonomous agents. It combines three requirements that existing standards address separately but no specification combines: proactive discovery (limits readable before they are hit), structured refusal (when a limit is exceeded, the response explains what happened, which limit applies, when to retry, and why), and constructive guidance (the refusal includes a useful next step).
+Graceful Boundaries specifies how services communicate operational limits to humans and autonomous agents. The three requirements are proactive discovery (limits readable before they are hit), structured refusal (when a limit is exceeded, the response explains what happened, which limit applies, when to retry, and why), and constructive guidance (the refusal includes a useful next step).
 
 The specification is transport-agnostic but provides concrete HTTP conventions. It defines six conformance states (N/A and Levels 0 through 4) and ships an executable conformance checker at `evals/check.js`.
 
 ## Why it exists
 
-Every unclear response generates follow-up traffic. A vague `429` causes blind retries. A vague `403` causes credential rotation. A vague `404` causes path probing. A generic `500` causes indefinite retries. Autonomous agents amplify the waste: they retry faster, probe more systematically, and lack the human judgment to know when to stop. PAICE agents needed a structured way for services to communicate their limits, and Siteline needed a conformance target. No existing standard combined the three requirements. Graceful Boundaries fills that gap.
+A vague `429` can prompt blind retries. A vague `403` can prompt unnecessary credential changes. PAICE agents needed a way to distinguish a temporary limit from a refusal that requires a different action. Siteline needed a testable contract for publishing those limits. The [benchmark design](docs/benchmark.md) describes how to measure the effect on caller behavior.
 
 ## Design invariants
 
@@ -35,7 +41,7 @@ Out of scope: rate-limit enforcement algorithms (token bucket, sliding window, e
 
 The conformance ladder is additive. Each level is testable in isolation against the eval suite. A conformant verifier (`evals/check.js`) is the conformance target; any implementation that passes the eval suite is conformant. No central registry, no oracle, no hosted-only verifier as root of trust.
 
-Siteline is the live Level 4 reference implementation (https://siteline.to/). The spec ships a 335-test suite covering response classes, agentic surfaces, action boundaries, refusals, discovery, proactive headers, HTML refusal, and security cases.
+Siteline (https://siteline.to/) is the retired Level 4 reference. See the [dated evidence](docs/adoption-evidence.md). The spec ships a 342-test suite covering response classes, agentic surfaces, action boundaries, refusals, discovery, proactive headers, HTML refusal, and security cases.
 
 ## Admission criteria for changes
 
@@ -45,7 +51,7 @@ A proposed change is admitted only if it satisfies all of the following:
 2. It updates `spec.md`, `evals/`, the test suite, and `CHANGELOG.md` in the same change.
 3. It records a `CHANGELOG.md` entry and, for normative changes, follows SemVer.
 4. It does not introduce a central registry, an oracle, a single point of trust, or a dependency on one hosted service.
-5. It does not break Siteline conformance unless Siteline is updated in coordination.
+5. It preserves the offline reference checks or explains any approved change in expected behavior. Siteline has retired. Its historical declaration is no longer a release gate.
 
 ## Adoption and outreach gates
 
@@ -61,12 +67,14 @@ Adoption work must remain evidence-led and must not turn unanswered directory pr
 - **HardGuard25**: Limit identifiers in GB-formatted responses MAY use HardGuard25 for the human-facing portion when an ID will be read aloud or transcribed.
 - **GuideCheck**: GB ships a GuideCheck-conformant `assistant-guide.txt` for bounded contributor work. Assistant-facing contributor guidance follows GuideCheck profile 2.0.0, with `exec-sha256` pins on `package.json` and `evals/check.js`.
 - **Skill Provenance**: The `graceful-boundaries-audit` skill (SKILL.md at repo root) is governed by Skill Provenance. See "Exceptions to Repo Standards" below for the layout exception.
-- **Siteline**: Siteline is the canonical Level 4 reference implementation. Coordinated releases when normative changes affect Level 4 behavior.
+- **Siteline**: The historical Level 4 reference service has retired. Preserve the recorded observations.
 - **Turnfile**: Out of scope; GB is transport-level limit communication, Turnfile is peer collaboration.
 
 ## Exceptions to Repo Standards
 
 Per `0_Across/Repo Standards.md`, the following deviations are recorded:
+
+- **GitHub Pages root publication, proposed temporary exception.** The current `docs/` directory lacks the full site. Switching the source directly would break the domain and machine-readable routes. The maintainer owns the decision to retain root publication or stage a separate migration as described in [maintenance](ops/maintenance.md). Until then, keep private material out of tracked files. Crawler exclusions leave public files accessible.
 
 - **Root SKILL.md instead of `skills/<bundle>/SKILL.md`**. Graceful Boundaries is the canonical home for the `graceful-boundaries-audit` skill and `graceful-boundaries-builder` via `SKILL-builder.md`. Repo Standards v0.4 codifies this root-level "skill IS the repo" pattern as valid. The entry remains here as a recorded layout declaration, not an open exception.
 - **llms.txt is link-heavy, not fully comprehensive standalone**. Resolved 2026-09-23: no exception. `llms.txt` stays a navigation index, and `llms-full.txt` is generated from `spec.md`, `CONFORMANCE.md`, the implementation guide, the RFC 9457 profile, and the JSON Schemas by `scripts/build-llms-full.js`. The source files remain authoritative; the test suite fails when the generated copy drifts. An exception was rejected because the Repo Standards criterion requires a standalone comprehensive `llms.txt`, and "the spec is served separately" doesn't meet it for readers that can't follow links.
@@ -74,6 +82,8 @@ Per `0_Across/Repo Standards.md`, the following deviations are recorded:
 
 ## Changelog
 
+- 2026-12-21. Prepared 1.5.9 locally as the final planned patch. Preserve the Inactive status, historical adoption evidence and private reporting route. Publication remains a separate decision.
+- 2026-12-21. Prepared the Inactive reference at 1.5.8, with a manual retirement check and no planned expansion. The December 10 status declaration governs the earlier maintenance direction.
 - 2026-11-17: Maintainer direction (recorded 2026-11-24 from a temporary handoff): maintenance-only for the existing specification and checker; expansion is need-gated. No normative expansion, registry push, outreach, or feature program follows from maintenance status. Each release, publication, settings change, or outreach step keeps its own approval.
 - 2026-11-08: Migrated the assistant guide to GuideCheck profile 2.0.0 with two execution pins, the unpinned test files disclosed (maintainer decision). Applied the reviewed GitHub settings proposal and added Dependabot, CodeQL, and non-publishing Scorecard workflows.
 - 2026-09-23 — Resolved the `llms-full.txt` exception by generating it from authoritative sources with a drift test. Added an RFC 9116 `security.txt` listing GitHub private vulnerability reporting (enabled the same day) and security@paice.work, matching `SECURITY.md`.

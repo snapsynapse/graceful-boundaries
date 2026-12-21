@@ -1,6 +1,6 @@
 # Graceful Boundaries: curl Examples
 
-All examples use [Siteline](https://siteline.to/), a Level 4 conformant reference implementation. Replace the URLs with your own service to test conformance.
+The [Siteline](https://siteline.to/) responses below are historical. That service has retired. Use equivalent paths on a service you control for live checks.
 
 ## 1. Discover limits
 

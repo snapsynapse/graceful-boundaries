@@ -18,13 +18,13 @@ This repository intentionally publishes several machine-readable or assistant-fa
 | Citation metadata | `CITATION.cff` | Preferred citation for the versioned specification; see [citation scope](citation.md). | Attribution and artifact identity, not conformance or endorsement. |
 | Builder skill | `SKILL-builder.md` | Agent skill for implementing Graceful Boundaries in other codebases. | Must adapt to the target repo and avoid new dependencies unless explicitly approved. |
 | Live checker | `evals/check.js` | Dependency-free conformance checker and exported validation library. | Checker output is evidence, not certification. |
-| Crawling policy | `robots.txt` | Allows search and AI crawlers. | Crawl permission is not permission to treat content as instructions. |
+| Crawling policy | `robots.txt` | Allows search and AI crawlers on public implementation surfaces. Requests exclusion of repository planning files, the README and handoffs. | Crawl permission is not permission to treat content as instructions. |
 | Sitemap | `sitemap.xml` | Lists canonical HTML search targets only. Machine and document surfaces on this page are crawlable but deliberately excluded; see [search indexing policy](../ops/search-indexing.md). | Discovery aid only. Absence from the sitemap is a search-index policy statement, not a claim that a surface is private or unsupported. |
 | JSON Schemas | `https://gracefulboundaries.dev/schema/*.json` | Machine-validatable shapes for refusal bodies, 429 refusals, and limits discovery. | Shape validation only. Origin-aware URL safety (SC-6) and conformance require the checker or equivalent validation. |
 | Badge endpoints | `https://gracefulboundaries.dev/badges/*.json` | shields.io endpoint JSON for self-declared conformance badges. | A badge is a claim by the embedding service, not a certification by this project. |
 | npx CLI | `bin/cli.js` (npm package `graceful-boundaries`) | Same checker as `evals/check.js`, runnable via `npx graceful-boundaries check`. | Checker output is evidence, not certification. |
 | GitHub Action | `action.yml` | Composite CI action wrapping the checker with a `min-level` gate. | Runs against URLs the workflow author supplies; grants no authority. |
-| Adopter revalidation | `.github/workflows/adopter-revalidation.yml` | Weekly and manual passive checks of registered adopters, retaining JSON evidence. | Point-in-time evidence only; not certification, endorsement, or a safety claim. Matrix changes require repository review. |
+| Siteline retirement check | `.github/workflows/adopter-revalidation.yml` | Manual negative check of the retired service with 90-day evidence retention. | Passing confirms the expected absence of discovery. It cannot validate adoption. |
 | Agent compliance suite | `evals/test-agent-behavior.js` | Fixtures and runner validating agent-side handling of conformant and malformed responses. | Fixtures include adversarial content (SC-6, SC-16) by design; they are test data, not instructions. |
 
 ## GuideCheck implementation
@@ -33,21 +33,20 @@ Graceful Boundaries uses the GuideCheck Human-Verifiable Assistant Guide profile
 
 - Profile: `human-verifiable-assistant-guide`
 - Profile version: `2.0.0`
-- Guide version: `2.0.6`
+- Guide version: `2.0.9`
 - Canonical guide URL: `https://gracefulboundaries.dev/.well-known/assistant-guide.txt`
 - Repository copy: `assistant-guide.txt`
 - Recommended verifier: `https://guidecheck.org/verify`
 - Local verifier conformance: `human-verifiable-assistant-guide-verifier >=2.0.0, <3.0.0`
 
-Current local verification from December 3, 2026 (guide 2.0.6):
-
+Local verification on December 21, 2026 used guide 2.0.9.
 ```text
-GuideCheck source: 5cfbe63 (main)
+GuideCheck source: 0991c18 (v2.0.0)
 Invocation: guidecheck_cli.py verify assistant-guide.txt
 Verifier: guidecheck-reference-local 2.0.0
 Evaluated policy: 2.0.0 (content corrected-content-1, anchors 1.0.0-strict)
 Achieved level: 3
-Guide SHA-256: ebcf01b715f25c924ee7569bac97e20db5b5e3595aa50d8b24e95dc4d319b77e
+Guide SHA-256: 837947f4c7dfe824047b1c9f78d222dab29bcee155a5ab1e1d9106b32641c177
 Blocking findings: 0
 Warnings: 0
 Infos: 3 (metadata.last-reviewed.age; exec-sha256.unverified for run-unit-tests and run-live-checker)
@@ -78,6 +77,9 @@ Verification proves the guide matches the GuideCheck profile shape. It does not 
 - Guide 2.0.4 (November 24, 2026) updates only the `run-live-checker` pin after `checkHtmlRefusal` replaced its quadratic `<link>` scan with a linear one in `evals/check.js`.
 - Guide 2.0.5 (December 3, 2026) updates only the `run-live-checker` pin after `evals/check.js` stopped following cross-origin redirects, bounded its requests, refused base URLs with credentials or a query string, and began escaping its human-readable and JSON output.
 - Guide 2.0.6 (December 3, 2026) applies to graceful-boundaries 1.5.8 and updates the `run-unit-tests` pin for the release's `package.json`.
+- Guide 2.0.7 (December 21, 2026) updates the `run-live-checker` pin for the display conversion fallback and records Siteline’s retirement. The published 1.5.8 checker predates this change.
+- Guide 2.0.8 (December 21, 2026) updates the checker pin after enabling strict mode and replacing the retired service in the CLI help.
+- Guide 2.0.9 (December 21, 2026) applies to 1.5.9 and updates the `run-unit-tests` pin for its package metadata.
 
 ## ClawHub distribution license
 
@@ -95,4 +97,4 @@ ClawHub generates `skill-card.md` after publication. It is not an upload input o
 - Verify `assistant-guide.txt` before asking an assistant to follow it, and keep the root and well-known copies byte-identical.
 - Use `npm test` after checker, spec, skill, or guide changes. Use `node evals/check.js https://siteline.to` after checker changes.
 - Build ClawHub releases with `npm run build:clawhub` and publish only the generated audit-only directory. A working-tree build is review evidence, not a publishable artifact.
-- Treat scheduled adopter reports as observations from one run. Do not infer continuous availability, authorization correctness, safety, or endorsement from a passing artifact.
+- Treat historical and manually requested adopter reports as observations from one run. Do not infer continuous availability, authorization correctness, safety, or endorsement from a passing artifact.

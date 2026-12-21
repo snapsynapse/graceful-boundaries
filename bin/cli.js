@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+"use strict";
 
 /**
  * npx entry point for the Graceful Boundaries conformance checker.

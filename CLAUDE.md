@@ -6,7 +6,7 @@ A specification for how services communicate their operational limits to humans 
 
 - `spec.md` — the full specification (conformance levels, response classes, security considerations)
 - `evals/check.js` — live conformance checker and shared validation library
-- `evals/test-*.js` — unit tests (335 tests across 13 files)
+- `evals/test-*.js` — unit tests (342 tests across 13 files)
 - `evals/test-agent-behavior.js` — agent compliance suite (exports fixtures + runner for agent developers)
 - `schema/` — published JSON Schemas (refusal, 429 refusal, limits discovery), served at gracefulboundaries.dev/schema/
 - `examples/middleware/` — drop-in middleware (Express, FastAPI, Workers, Hono)
@@ -29,7 +29,7 @@ A specification for how services communicate their operational limits to humans 
 ## Commands
 
 ```bash
-npm test                                          # run all 335 unit tests (13 files, no deps)
+npm test                                          # run all 342 unit tests (13 files, no npm deps)
 node evals/check.js <url>                         # check a live service
 node evals/check.js <url> --json                  # machine-readable output
 node evals/check.js <url> --limits-path /custom   # custom limits endpoint path
@@ -62,17 +62,15 @@ python3 /path/to/guidecheck/scripts/guidecheck_cli.py verify assistant-guide.txt
 | 3 | Level 2 + constructive guidance fields |
 | 4 | Level 3 + proactive `RateLimit` headers on success responses |
 
-## Reference implementation
+## Reference checks
 
-Siteline (https://siteline.to/) is Level 4 conformant. Use it for live testing:
-
-```bash
-node evals/check.js https://siteline.to
-```
+Use the offline Level 4 fixture in the security suite. Siteline is retired. A live check is a negative control. See `RELEASE_CHECKLIST.md` for how to interpret it.
 
 ## Current state
 
-- Spec version **1.5.8** (see `CHANGELOG.md`; pending work is recorded under `## Unreleased`). 1.5.x is an adoption-tooling and maintenance line with no normative spec changes since 1.3/1.4 introduced Action Boundaries and the expanded limit taxonomy.
+Inactive. Version 1.5.9 is the final planned patch. See `ops/maintenance.md` before proposing work.
+
+- Spec version **1.5.9** (see `CHANGELOG.md`; pending work is recorded under `## Unreleased`). 1.5.x is an adoption-tooling and maintenance line with no normative spec changes since 1.3/1.4 introduced Action Boundaries and the expanded limit taxonomy.
 - CI: `.github/workflows/test.yml` defines the test runtime and runs `npm test` plus the offline search contract on every push and PR. Review its immutable action pins when updating CI; consumer `@v1` semantics are documented in `RELEASE_CHECKLIST.md`.
 - npm publishing: `.github/workflows/publish.yml` publishes through npm trusted publishing (OIDC with provenance, no stored token) when a GitHub Release is published, after maintainer approval of the `npm` environment. It publishes the release's attached tarball only after it matches `SHA256SUMS` and the tagged source. Use `workflow_dispatch` with a tag to publish an existing release.
 - The repo is dual-purpose: a **spec** (`spec.md`) and an **npm-published checker** (`bin/cli.js`, `npx graceful-boundaries check <url>`), and also a **composite GitHub Action** (`action.yml`) and a **ClawHub audit skill** (`SKILL.md`).

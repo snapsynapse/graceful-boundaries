@@ -569,6 +569,52 @@ test("publish workflow verifies the tarball's structure before extracting or com
   assert(!workflow.includes("set +e"), "publish.yml must not disable exit-on-error");
 });
 
+test("publish workflow authenticates checksums before reading hashes or extracting", () => {
+  const workflow = readRepoFile(".github/workflows/publish.yml");
+  const verify = workflow.indexOf("ssh-keygen -Y verify");
+  assert(verify > workflow.indexOf("gh release download"));
+  assert(verify < workflow.indexOf("EXPECTED=$(awk"));
+  assert(verify < workflow.indexOf("tar -xzf"));
+  assert(workflow.includes('--pattern SHA256SUMS.sig'));
+  assert(workflow.includes("SHA256:e01ClOG6x4+h/LA0nobyQrQpCRrAYmFSIF2DmLR93pM"));
+});
+
+test("signed checksum gate accepts the released manifest and fails closed on changed inputs", () => {
+  const workflow = readRepoFile(".github/workflows/publish.yml");
+  const block = workflow.split("# BEGIN signed checksum verification\n")[1]
+    .split("# END signed checksum verification")[0];
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "gb-signature-"));
+  const assets = path.join(dir, "release-assets");
+  fs.mkdirSync(assets);
+  const fixture = path.join(repoRoot, "evals/fixtures/release-signature");
+  function reset() {
+    for (const name of ["SHA256SUMS", "SHA256SUMS.sig"]) {
+      fs.copyFileSync(path.join(fixture, name), path.join(assets, name));
+    }
+  }
+  function verify(script = block) {
+    return spawnSync("bash", ["-euo", "pipefail", "-c", script], { cwd: dir, encoding: "utf8" });
+  }
+  try {
+    reset();
+    const good = verify();
+    assert.strictEqual(good.status, 0, good.stdout + good.stderr);
+    fs.appendFileSync(path.join(assets, "SHA256SUMS"), "changed\n");
+    assert.notStrictEqual(verify().status, 0, "changed manifest must fail");
+    reset();
+    fs.unlinkSync(path.join(assets, "SHA256SUMS.sig"));
+    assert.notStrictEqual(verify().status, 0, "missing signature must fail");
+    reset();
+    fs.writeFileSync(path.join(assets, "SHA256SUMS.sig"), "invalid signature\n");
+    assert.notStrictEqual(verify().status, 0, "invalid signature must fail");
+    reset();
+    assert.notStrictEqual(verify(block.replace("-n file", "-n other")).status, 0, "wrong namespace must fail");
+    assert.notStrictEqual(verify(block.replace("SHA256:e01", "SHA256:wrong")).status, 0, "wrong pinned fingerprint must fail");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // A minimal ustar writer, so the tests can build archives no packer would.
 function tarEntry({ name, content = "", type = "0", linkname = "" }) {
   const data = Buffer.from(content);
@@ -762,22 +808,35 @@ test("npm package contains exactly the declared checker, schemas, spec, and lice
   }
 });
 
-test("adopter revalidation workflow covers every registered service", () => {
-  const adopters = readRepoFile("ADOPTERS.md");
+test("the retired reference is a manual negative check, never an active adopter", () => {
   const workflow = readRepoFile(".github/workflows/adopter-revalidation.yml");
-  const urls = [...adopters.matchAll(/\[[^\]]+\]\((https:\/\/[^)]+)\)\s*\|\s*[0-4]/g)]
-    .map((match) => match[1]);
-
-  assert(urls.length > 0, "ADOPTERS.md must contain at least one registered service");
-  for (const url of urls) {
-    assert(workflow.includes(`url: ${url}`), `${url} must be present in the adopter revalidation matrix`);
+  const triggers = workflow.match(/^on:\n((?:[ \t]+.*\n|\n)*)/m);
+  assert(triggers && triggers[1].trim() === "workflow_dispatch:", "no scheduled or arbitrary targets");
+  for (const file of ["ADOPTERS.md", "README.md", "docs/adoption-validation.md"]) {
+    assert(!/\b(weekly|each week|every week)\b/i.test(readRepoFile(file)), file + " must not promise weekly adopter checks");
   }
-  assert(workflow.includes("schedule:"), "adopter revalidation must run on a schedule");
-  assert(workflow.includes("workflow_dispatch:"), "adopter revalidation must support manual runs");
-  assert(/uses: actions\/upload-artifact@[a-f0-9]{40}\b/.test(workflow), "adopter revalidation must retain JSON evidence through a pinned action");
-  assert(workflow.includes("timeout-minutes:"), "live adopter checks must have a bounded job timeout");
-  // Action pinning, permissions, and checkout credentials for every workflow,
-  // including this one, are enforced by the all-workflows test above.
+  assert(workflow.includes("node evals/check.js https://siteline.to --json > adopter-result.json"));
+  assert(workflow.includes("node scripts/verify-retired-reference.js adopter-result.json"));
+  assert(!workflow.includes("continue-on-error") && workflow.includes("if: always()"));
+  assert(workflow.includes("retention-days: 90") && workflow.includes("timeout-minutes: 10"));
+  assert(/uses: actions\/upload-artifact@[a-f0-9]{40}\b/.test(workflow));
+});
+
+test("shipped CommonJS entry points use strict mode and CI rejects deprecations", () => {
+  for (const file of ["bin/cli.js", "evals/check.js"]) {
+    assert.match(readRepoFile(file), /^#![^\n]+\n"use strict";/, file);
+  }
+  assert(readRepoFile(".github/workflows/test.yml").includes("NODE_OPTIONS: --throw-deprecation"));
+});
+
+test("the homepage and README route ordinary feedback, contributions and private reports", () => {
+  for (const file of ["index.html", "README.md"]) {
+    const text = readRepoFile(file);
+    for (const route of ["issues/new/choose", "blob/main/CONTRIBUTING.md", "security/advisories/new"]) {
+      const url = "https://github.com/snapsynapse/graceful-boundaries/" + route;
+      assert(text.includes(file === "index.html" ? 'href="' + url + '"' : "](" + url + ")"), file + " must link " + route);
+    }
+  }
 });
 
 test("public docs disclose the current unit test count", () => {

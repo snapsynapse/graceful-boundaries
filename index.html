@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
   <title>Graceful Boundaries &mdash; API Limit Communication Specification</title>
-  <meta name="description" content="Graceful Boundaries 1.5.8 is a specification for communicating operational limits, refusals, constructive guidance, and optional agent action boundaries, with drop-in middleware, JSON Schemas, and CI tooling.">
+  <meta name="description" content="Graceful Boundaries 1.5.9 is a specification for communicating operational limits, refusals, constructive guidance, and optional agent action boundaries, with drop-in middleware, JSON Schemas, and CI tooling.">
   <meta name="keywords" content="graceful boundaries, rate limiting, 429, API errors, structured refusal, agentic APIs, autonomous agents, RateLimit headers, action boundaries, commercial boundaries, RFC 9457, problem details, API specification">
   <meta name="author" content="Sam Rogers">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
@@ -21,7 +21,7 @@
   <meta property="og:url" content="https://gracefulboundaries.dev/">
   <meta property="og:locale" content="en_US">
   <meta property="article:published_time" content="2026-03-15T00:00:00Z">
-  <meta property="article:modified_time" content="2026-12-03T00:00:00Z">
+  <meta property="article:modified_time" content="2026-12-21T00:00:00Z">
   <meta property="article:author" content="Sam Rogers">
   <meta property="article:publisher" content="https://paice.work/">
   <meta property="article:section" content="Open Patterns">
@@ -58,7 +58,7 @@
     "url": "https://gracefulboundaries.dev/",
     "mainEntityOfPage": { "@type": "WebPage", "@id": "https://gracefulboundaries.dev/" },
     "datePublished": "2026-03-15",
-    "dateModified": "2026-12-03",
+    "dateModified": "2026-12-21",
     "author": { "@id": "https://gracefulboundaries.dev/#founder" },
     "publisher": { "@id": "https://gracefulboundaries.dev/#organization" },
     "image": "https://gracefulboundaries.dev/imgs/og.png",
@@ -71,7 +71,7 @@
       { "@type": "WebPage", "name": "GuideCheck", "url": "https://guidecheck.org/" },
       { "@type": "WebPage", "name": "Knowledge as Code", "url": "https://knowledge-as-code.com/" },
       { "@type": "WebPage", "name": "Skill Provenance", "url": "https://skillprovenance.dev/" },
-      { "@type": "WebPage", "name": "Siteline reference implementation", "url": "https://siteline.to/" }
+      { "@type": "WebPage", "name": "Retired Siteline reference implementation", "url": "https://siteline.to/" }
     ]
   }
   </script>
@@ -511,13 +511,13 @@
       <span class="sep">&middot;</span>
       Published <time datetime="2026-03-15">March 15, 2026</time>
       <span class="sep">&middot;</span>
-      Updated <time datetime="2026-12-03">December 3, 2026</time>
+      Updated <time datetime="2026-12-21">December 21, 2026</time>
       <span class="sep">&middot;</span>
-      <span class="version">v1.5.8</span>
+      <span class="version">v1.5.9</span>
       <span class="sep">&middot;</span>
       <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC&nbsp;BY&nbsp;4.0</a>
     </p>
-    <p class="hook">Every unclear error response generates follow-up traffic. A vague 429 causes blind retries. A vague 403 causes credential cycling. When autonomous agents are the caller, the waste compounds.</p>
+    <p class="hook"><strong>Inactive at 1.5.9.</strong> The specification, checker and examples remain available. Maintenance is discretionary. No further releases are planned.</p>
 
     <div class="pillars">
       <div class="pillar">
@@ -545,7 +545,7 @@
 <section class="alt" id="examples">
   <div class="container">
     <h2>See it in action</h2>
-    <p>These examples are trimmed from <a href="https://siteline.to/" target="_blank" rel="noopener">Siteline</a>, a Level 4 conformant reference implementation. Other endpoints and fields are omitted.</p>
+    <p>These examples are trimmed from <a href="https://siteline.to/" target="_blank" rel="noopener">Siteline</a>, the retired reference service that declared Level 4. Other endpoints and fields are omitted.</p>
 
     <div class="code-grid">
       <div class="code-block">
@@ -598,7 +598,7 @@
 <section id="levels">
   <div class="container">
     <h2>Conformance levels</h2>
-    <p>Services self-declare a conformance level. The <a href="#evaluate">eval suite</a> validates the claim.</p>
+    <p>Services self-declare a conformance level. The <a href="#evaluate">checker</a> can observe discovery and proactive headers. Verifying structured refusals and constructive guidance requires seeing a refusal.</p>
 
     <table>
       <thead>
@@ -637,11 +637,11 @@
 
     <h3>Which level should you target?</h3>
     <ul style="margin-top: 0.5rem; padding-left: 1.25rem; color: var(--text-muted); font-size: 0.9rem; line-height: 1.8;">
-      <li><strong>No API or agentic surface?</strong> Declare N/A &mdash; takes 5 minutes.</li>
+      <li><strong>No API or agentic surface?</strong> Declare N/A.</li>
       <li><strong>API with rate limits?</strong> Start at Level 1. This is the minimum useful level.</li>
       <li><strong>Agents call your API?</strong> Target Level 2 so agents learn the rules before breaking them.</li>
-      <li><strong>Want to reduce 429 traffic?</strong> Target Level 3 &mdash; offer alternatives instead of bare refusals.</li>
-      <li><strong>High-traffic API?</strong> Target Level 4 &mdash; callers self-throttle before hitting limits.</li>
+      <li><strong>Have an alternative?</strong> Target Level 3 to offer a cached result or another endpoint.</li>
+      <li><strong>Can callers pace requests?</strong> Target Level 4 to show remaining capacity.</li>
     </ul>
   </div>
 </section>
@@ -757,19 +757,15 @@ See spec for response class requirements and constructive guidance.</pre>
   <div class="container">
     <div class="eval-block">
       <h2>Evaluate your API</h2>
-      <p>The conformance checker validates any public URL against the spec. Version 1.5 adds adoption tooling while keeping the conformance model stable: npx execution, JSON Schemas, middleware examples, worked limits.json examples, a GitHub Action gate, an RFC 9457 profile, an agent compliance suite, and adopter badges. No dependencies required.</p>
-<pre>npx graceful-boundaries check https://your-service.com
-npx graceful-boundaries check https://your-service.com --check-cloaking
-npx graceful-boundaries check https://your-service.com --min-level 2
+      <p>Use Node.js 18 or later to check a service you are authorized to evaluate. For the pinned GitHub Action and guide verification, see the <a href="https://github.com/snapsynapse/graceful-boundaries#add-the-check-to-ci">repository instructions</a>.</p>
+      <p>Replace: https://your-service.example -&gt; the deployed service origin</p>
+      <div>Customize</div>
+<pre>npx graceful-boundaries@1.5.9 check https://your-service.example
+npx graceful-boundaries@1.5.9 check https://your-service.example --check-cloaking
+npx graceful-boundaries@1.5.9 check https://your-service.example --min-level 2</pre>
 
-# Gate conformance in CI with the GitHub Action
-# uses: snapsynapse/graceful-boundaries@v1
-#   with: { url: "https://staging.your-service.com", min-level: "2" }
-
-# Optional: verify the assistant guide before AI-assisted work
-python3 /path/to/guidecheck/scripts/guidecheck_verify.py assistant-guide.txt</pre>
       <p class="ref">
-        Reference implementation: <a href="https://siteline.to/">Siteline</a> (Level 4). Unit suite: 335 tests.
+        Retired reference implementation: <a href="https://siteline.to/">Siteline</a> (historical Level 4). Unit suite: 342 tests.
         Implementing services are listed in <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/ADOPTERS.md" target="_blank" rel="noopener">ADOPTERS.md</a>, with embeddable conformance badges.
       </p>
       <div class="cta-row" style="margin-top: 1.5rem;">
@@ -778,12 +774,11 @@ python3 /path/to/guidecheck/scripts/guidecheck_verify.py assistant-guide.txt</pr
     </div>
 
     <aside class="canonical-note" role="note">
-      <strong>Canonical reference.</strong> This page is the authoritative definition of the
-      Graceful Boundaries specification. Any cross-posts on
+      <strong>Canonical reference.</strong> The <a href="/spec.md">versioned specification</a> defines conformance. Any cross-posts on
       <a href="https://clawhub.ai/snapsynapse/skills/graceful-boundaries" target="_blank" rel="noopener">ClawHub</a>,
       LinkedIn, or other platforms are derived from this source and should cite
       <a href="https://gracefulboundaries.dev/">gracefulboundaries.dev</a> as canonical.
-      Last substantive revision: <time datetime="2026-06-09">2026-06-09</time>.
+      Specification date <time datetime="2026-12-21">2026-12-21</time>.
       <a href="https://github.com/snapsynapse/graceful-boundaries/commits/main/spec.md" target="_blank" rel="noopener">Revision history &rarr;</a>
     </aside>
   </div>
@@ -794,11 +789,14 @@ python3 /path/to/guidecheck/scripts/guidecheck_verify.py assistant-guide.txt</pr
   <div class="container">
     <div class="footer-grid">
       <div class="footer-meta">
-        <p>Graceful Boundaries v1.5.8 &middot; <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC-BY-4.0</a> (spec) &middot; <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/LICENSE" rel="license">MIT</a> (code)</p>
+        <p>Graceful Boundaries v1.5.9 &middot; <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC-BY-4.0</a> (spec) &middot; <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/LICENSE" rel="license">MIT</a> (code)</p>
         <p>A <a href="https://paice.work/" target="_blank" rel="noopener">PAICE.work</a> project.</p>
         <p style="margin-top: 0.5rem;">See also: <a href="https://guidecheck.org/" target="_blank" rel="noopener">GuideCheck</a> &middot; <a href="https://knowledge-as-code.com/" target="_blank" rel="noopener">Knowledge as Code</a> &middot; <a href="https://skillprovenance.dev/" target="_blank" rel="noopener">Skill Provenance</a></p>
       </div>
       <div class="footer-links">
+        <a href="https://github.com/snapsynapse/graceful-boundaries/issues/new/choose">Report a bug or suggest a change</a>
+        <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/CONTRIBUTING.md">Contribute</a>
+        <a href="https://github.com/snapsynapse/graceful-boundaries/security/advisories/new">Report a vulnerability privately</a>
         <a href="https://github.com/snapsynapse/graceful-boundaries" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/spec.md" target="_blank" rel="noopener">Specification</a>
         <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/implementation-guide.md" target="_blank" rel="noopener">Guide</a>
