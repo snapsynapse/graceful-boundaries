@@ -30,5 +30,5 @@ preferred-citation:
   version: 1.5.9
   date-released: "2026-12-21"
   year: 2026
-  url: "https://github.com/snapsynapse/graceful-boundaries/blob/v1.5.9/spec.md"
+  url: "https://github.com/snapsynapse/graceful-boundaries/blob/c5c3bba1669c97cb074e6ffac41c1d8f97c06fcd/spec.md"
   repository-code: "https://github.com/snapsynapse/graceful-boundaries"

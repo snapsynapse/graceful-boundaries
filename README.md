@@ -25,14 +25,14 @@ The checker has no runtime dependencies. When it can assess the service, it sugg
 Replace: `https://staging.your-service.example` -> the deployed service URL to check
 Customize
 ```yaml
-- uses: snapsynapse/graceful-boundaries@4d26d0050f79f525f7247d2feef3ee2b3ed4a68e # v1.5.8
+- uses: snapsynapse/graceful-boundaries@c5c3bba1669c97cb074e6ffac41c1d8f97c06fcd # 1.5.9 source
   with:
     url: https://staging.your-service.example
     min-level: "2"
 ```
 The job fails below Level 2 or if the service is unreachable. A passive check can observe discovery and proactive headers. It cannot verify the Level 1 and 3 refusal requirements without seeing a refusal.
 
-The example pins the 1.5.8 release commit. The convenience tag `snapsynapse/graceful-boundaries@v1` can move.
+The example pins the 1.5.9 Action and checker source. The convenience tag `snapsynapse/graceful-boundaries@v1` can move.
 
 Graceful Boundaries is also an open specification. Its fields are [RFC 9457 Problem Details extension members](docs/rfc9457-profile.md), so an API that already emits `application/problem+json` can adopt it without replacing its error pipeline.
 

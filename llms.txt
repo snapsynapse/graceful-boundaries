@@ -33,7 +33,7 @@ Graceful Boundaries combines three requirements.
 - Worked limits.json examples: https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/limits
 - RFC 9457 compatibility profile: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/rfc9457-profile.md
 - Agent compliance suite: https://github.com/snapsynapse/graceful-boundaries/blob/main/evals/test-agent-behavior.js
-- GitHub Action (CI conformance gate): `uses: snapsynapse/graceful-boundaries@4d26d0050f79f525f7247d2feef3ee2b3ed4a68e` with `url` and optional `min-level` inputs
+- GitHub Action (CI conformance gate): `uses: snapsynapse/graceful-boundaries@c5c3bba1669c97cb074e6ffac41c1d8f97c06fcd` with `url` and optional `min-level` inputs
 - Adopters and conformance badges: https://github.com/snapsynapse/graceful-boundaries/blob/main/ADOPTERS.md
 - Citation metadata: https://github.com/snapsynapse/graceful-boundaries/blob/main/CITATION.cff (preferred citation is the versioned specification)
 - Adoption evidence: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/adoption-evidence.md
