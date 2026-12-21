@@ -1,8 +1,8 @@
 # Graceful Boundaries
 
-**Version:** 1.5.8
-**Date:** 2026-12-03
-**Status:** Released
+**Version:** 1.5.9
+**Date:** 2026-12-21
+**Status:** Final patch
 **License:** CC-BY-4.0 (spec.md, docs/) + MIT (code in evals/)
 **URL:** https://gracefulboundaries.dev
 
@@ -565,15 +565,7 @@ Graceful Boundaries is complementary to these standards, not a replacement. A co
 
 ## Reference Implementation
 
-[Siteline](https://siteline.to/) is a Level 4 conformant implementation of Graceful Boundaries. It is an AI agent readiness scanner with five API endpoints, each demonstrating different aspects of the specification.
-
-**Verify conformance:**
-
-```bash
-node evals/check.js https://siteline.to
-```
-
-**Discovery endpoint:** [`/api/limits`](https://siteline.to/api/limits) — returns all rate limits, input-safety policy, response headers, and endpoint links.
+[Siteline](https://siteline.to/) illustrated the Level 4 pattern before the public service retired. The examples below are historical. Its `/api/limits` endpoint formerly described limits, input policy, headers and endpoints. See [CONFORMANCE.md](CONFORMANCE.md) for the offline reference checks.
 
 **Proactive headers on successful responses:**
 
@@ -623,9 +615,7 @@ GET /api/scan?url=example.com
 }
 ```
 
-Rather than refusing with a 429, Siteline returns the cached result with a flag. The caller gets what they need without waiting.
-
-**Source code:** The implementation is not open source, but the API is publicly accessible for conformance verification. The Graceful Boundaries eval suite can be run against it at any time.
+In this example, Siteline returned the cached result with a flag so the caller could reuse it immediately.
 
 ## Security Considerations
 

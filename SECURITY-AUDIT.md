@@ -326,4 +326,14 @@ These risks fall on tools that read Graceful Boundaries surfaces, such as the co
 - Refuse target URLs that carry credentials, and never print them.
 - Verify a checker's release artifacts against the tagged source before publication, including the archive's entry structure, not only file contents.
 
-The reference checker (`evals/check.js`) implements these from 1.5.8.
+The reference checker (`evals/check.js`) implements these from 1.5.8. Same-origin confinement is not network isolation: an explicitly supplied target may be private, and DNS resolution is not pinned. Run untrusted targets without secrets and with external egress restrictions. The checker does not verify endpoint authorization or make service-provided guidance trustworthy.
+
+The 1.5.9 display helper also handles values that fail string conversion. It substitutes `[unprintable]` before clipping and escaping. This keeps both the original value and the conversion error out of the output. The regression covers direct and nested inputs to the helper. It does not establish a failure through the CLI.
+
+### T-2. Release Artifact Authenticity
+
+**Risk:** A checksum manifest detects changed bytes only if the manifest itself is authenticated. Matching the archive to tagged source is a separate control.
+
+**Local mitigation:** The 1.5.9 npm publication workflow verifies `SHA256SUMS.sig` with OpenSSH, the `file` namespace and the publisher public key matching the fingerprint already recorded in the maintenance record. Verification precedes hash lookup and archive extraction. The allowlist is temporary and local to the step. Missing or invalid signatures stop publication. The verifier is inline so dispatch against an older release tag does not require a new script in that tag. Existing archive structure and tagged-byte comparisons remain required. Regression tests use the public 1.5.8 signed manifest and altered or missing inputs; no private key is needed.
+
+This authenticates the manifest to the pinned key. It does not protect against compromise of that key, the workflow, its runners or reviewed source. Key rotation requires a separately reviewed pin update. Earlier published artifacts remain unchanged.

@@ -1,8 +1,6 @@
-name: Adopter revalidation
+name: Siteline retirement check
 
 on:
-  schedule:
-    - cron: "17 13 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -10,16 +8,9 @@ permissions:
 
 jobs:
   check:
-    name: Check ${{ matrix.service }}
+    name: Confirm the retired service has no discovery endpoint
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - service: Siteline
-            url: https://siteline.to/
-            min_level: "4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,27 +19,17 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - name: Run passive conformance check
-        id: check
-        continue-on-error: true
-        env:
-          ADOPTER_URL: ${{ matrix.url }}
-          MIN_LEVEL: ${{ matrix.min_level }}
-        run: node evals/check.js "$ADOPTER_URL" --json --min-level "$MIN_LEVEL" > adopter-result.json 2> adopter-check.log
+      - name: Check the retired reference
+        run: |
+          node evals/check.js https://siteline.to --json > adopter-result.json 2> adopter-check.log
+          node scripts/verify-retired-reference.js adopter-result.json
       - name: Retain checker evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: adopter-${{ matrix.service }}-${{ github.run_id }}
+          name: retired-Siteline-${{ github.run_id }}
           path: |
             adopter-result.json
             adopter-check.log
           if-no-files-found: error
           retention-days: 90
-      - name: Enforce result
-        if: steps.check.outcome != 'success'
-        env:
-          SERVICE_NAME: ${{ matrix.service }}
-        run: |
-          echo "$SERVICE_NAME no longer meets its passively verifiable registry level."
-          exit 1

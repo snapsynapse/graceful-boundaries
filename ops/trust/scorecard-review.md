@@ -77,7 +77,7 @@ mkdir "$audit_root/source"
 git archive --format=tar fc2d2e20cd04056fa1cb18ec394155722bc8310c -o "$audit_root/source-fc2d2e2.tar"
 shasum -a 256 "$audit_root/source-fc2d2e2.tar"
 tar -xf "$audit_root/source-fc2d2e2.tar" -C "$audit_root/source"
-/tmp/scorecard-5.5.0/scorecard --local "$audit_root/source" --format json --show-details --output /Users/snap/Git/graceful-boundaries/ops/trust/2026-09-07/scorecard-head-fc2d2e2-network-v5.5.0.json
+/tmp/scorecard-5.5.0/scorecard --local "$audit_root/source" --format json --show-details --output ops/trust/2026-09-07/scorecard-head-fc2d2e2-network-v5.5.0.json
 ```
 Literal
 ```text

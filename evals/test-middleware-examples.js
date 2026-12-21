@@ -9,7 +9,8 @@
  * drift from the spec. It also holds the properties a rate limiter must not
  * lose: caller identity that the caller cannot forge, a bounded counter
  * store, and enforcement of every published rule. The FastAPI example needs
- * FastAPI to run and is covered by a static guard only.
+ * FastAPI to run. This suite checks its structure. Separate Python tests
+ * exercise the running application in examples/middleware/fastapi/.
  *
  * Usage: node evals/test-middleware-examples.js
  */

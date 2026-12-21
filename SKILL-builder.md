@@ -14,13 +14,10 @@ description: >
 metadata:
   skill_bundle: graceful-boundaries-builder
   file_role: skill
-  version: 2
-  version_date: 2026-05-29
-  previous_version: 1
-  change_summary: >
-    Updated for spec v1.4.0 hardening: optional quota and cost metadata,
-    strict guidance URL safety, and machine-readable guidance as untrusted
-    data.
+  version: 3
+  version_date: 2026-12-21
+  previous_version: 2
+  change_summary: Use the GuideCheck CLI verify command for the assistant guide.
   author: PAICE.work PBC (paice.work)
   source: https://gracefulboundaries.dev
 ---
@@ -333,22 +330,24 @@ Update the discovery endpoint `conformance` field to `"level-4"`.
 
 ### Step 7: Verify
 
-After implementation, verify conformance using the checker:
+After implementation, check an authorized deployment.
 
+Replace: /path/to/guidecheck -> the absolute path to the GuideCheck 2.0.x checkout
+Replace: https://localhost:3000 -> the service origin to check
+Customize
 ```bash
 # Clone the spec repo if not already available
 git clone https://github.com/snapsynapse/graceful-boundaries.git
 cd graceful-boundaries
 
 # Optional: verify the assistant guide before AI-assisted implementation work
-python3 /path/to/guidecheck/scripts/guidecheck_verify.py assistant-guide.txt
+python3 /path/to/guidecheck/scripts/guidecheck_cli.py verify assistant-guide.txt
 
 # Check the service
 node evals/check.js https://localhost:3000
 node evals/check.js https://localhost:3000 --json
 node evals/check.js https://localhost:3000 --check-cloaking
 ```
-
 The checker validates:
 - Discovery endpoint is well-formed (Level 2)
 - Proactive headers are present on success responses (Level 4)

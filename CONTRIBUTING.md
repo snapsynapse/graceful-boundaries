@@ -1,18 +1,19 @@
 # Contributing to Graceful Boundaries
 
-Graceful Boundaries is a specification, not a library. Contributions improve the spec text, the eval suite, or the documentation. If you're an AI agent, see [AGENTS.md](AGENTS.md) and [assistant-guide.txt](assistant-guide.txt) for contributor guidelines specific to your workflow.
+Graceful Boundaries is Inactive. Maintenance and review are discretionary. Report vulnerabilities privately using [SECURITY.md](SECURITY.md). Contributions improve the spec text, the eval suite, or the documentation. If you're an AI agent, see [AGENTS.md](AGENTS.md) and [assistant-guide.txt](assistant-guide.txt) for contributor guidelines specific to your workflow.
 
 ## Getting started
 
-Clone the repo and run the tests:
+Clone the repo and run the tests.
 
+Literal
 ```bash
 git clone https://github.com/snapsynapse/graceful-boundaries.git
 cd graceful-boundaries
 npm test
 ```
 
-There are no dependencies to install. The eval suite is vanilla Node.js.
+There are no npm dependencies to install. The eval suite uses vanilla Node.js. Run it with Bash, tar, and OpenSSH `ssh-keygen` supporting `-Y verify` (OpenSSH 8.2 or newer) on PATH. The signature regressions verify a public release fixture without a private key or global trust configuration. Loopback sockets must be available for the HTTP regressions; CI must not skip them.
 
 ## AI-assisted setup
 
@@ -52,6 +53,12 @@ Do not replace the offline suite with a live check. A live result describes one 
 4. If you changed assistant-facing guidance, verify `assistant-guide.txt`.
 5. Open a PR with a clear description of what changed and why.
 
+## Tests and warnings
+
+Add automated tests for new functionality in the checker, CLI, Action and middleware. Include a regression test with each bug fix. Exercise both success and failure paths. Keep the Node suite dependency-free. Run the [separate Python checks](examples/middleware/fastapi/README.md#runtime-tests) when changing FastAPI behavior.
+
+Both shipped CommonJS entry points use strict mode. CI runs the suite with Node deprecations treated as errors. Investigate warnings before merging. Fix project warnings, or record an explanation, affected versions and a condition for reconsidering any exception in the PR. Do not suppress warnings globally.
+
 ## Spec changes
 
 Changes to `spec.md` should:
@@ -73,9 +80,9 @@ Changes to `spec.md` should:
 ## What not to change
 
 - Don't add npm dependencies.
-- Don't change the license (CC-BY-4.0).
+- Preserve the code and prose license scopes below.
 - Don't modify `spec.md` formatting conventions (MUST/SHOULD/MAY follow RFC 2119).
 
 ## License
 
-By contributing, you agree that your contributions are licensed under CC-BY-4.0.
+Follow the existing [license scope](LICENSE). Code, scripts, tests and code examples, including code embedded in documents, use MIT. Specification text and documentation prose use [CC BY 4.0](LICENSE-SPEC). The [separate ClawHub distribution grant](docs/agentic-surfaces.md#clawhub-distribution-license) applies to that audit bundle only.

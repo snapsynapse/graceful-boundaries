@@ -71,7 +71,20 @@ jobs:
           TARBALL="graceful-boundaries-$VERSION.tgz"
           mkdir release-assets
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$TARBALL" --pattern SHA256SUMS --dir release-assets
+            --pattern "$TARBALL" --pattern SHA256SUMS --pattern SHA256SUMS.sig --dir release-assets
+          # BEGIN signed checksum verification
+          # Inline so workflow_dispatch can check out an older release tag.
+          # Pin the independently recorded publisher key, never trust a key
+          # supplied by release assets or modify the runner's global trust.
+          VERIFY_DIR=$(mktemp -d)
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+          printf '%s\n' 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHenbio5ZXRsgjkuN2CSPkx2mODnb8s/GFJXgtZlkfb9' > "$VERIFY_DIR/publisher.pub"
+          FINGERPRINT=$(ssh-keygen -lf "$VERIFY_DIR/publisher.pub" -E sha256 | awk '{print $2}')
+          test "$FINGERPRINT" = 'SHA256:e01ClOG6x4+h/LA0nobyQrQpCRrAYmFSIF2DmLR93pM'
+          printf 'release namespaces="file" %s\n' "$(cat "$VERIFY_DIR/publisher.pub")" > "$VERIFY_DIR/allowed_signers"
+          ssh-keygen -Y verify -f "$VERIFY_DIR/allowed_signers" -I release -n file \
+            -s release-assets/SHA256SUMS.sig < release-assets/SHA256SUMS
+          # END signed checksum verification
           EXPECTED=$(awk -v f="$TARBALL" '$2 == f {print $1}' release-assets/SHA256SUMS)
           ACTUAL=$(sha256sum "release-assets/$TARBALL" | awk '{print $1}')
           if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then

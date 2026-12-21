@@ -4,8 +4,11 @@ Run this checklist for every tagged release. The release is incomplete until eve
 
 ## Pre-release
 
-- [ ] All tests pass: `npm test` (335 tests expected)
-- [ ] `node evals/check.js https://siteline.to` reports the expected level (currently Level 4)
+- [ ] Before creating a tag, confirm the version is unused on GitHub, npm and ClawHub. Verify npm access settings and authorized trusted publisher permissions.
+- [ ] All tests pass: `npm test` (342 tests expected)
+- [ ] The offline fixture in `evals/test-security.js` confirms passive Level 4 and leaves refusal evidence unknown. Repeat it against the installed tarball.
+- [ ] Run `node evals/check.js https://siteline.to` as the historical negative check. Record the observation separately. Investigate any change from the retirement response using `scripts/verify-retired-reference.js` and the [ledger](docs/adoption-evidence.md). No active Level 4 service is required.
+- [ ] Check the [FastAPI runtime tests](examples/middleware/fastapi/README.md#runtime-tests) separately and record Python and framework versions. Review deprecations and warning exceptions.
 - [ ] `spec.md` version, status, and any normative changes are accurate
 - [ ] `CHANGELOG.md` has an entry for this release with date and SemVer-correct version
 - [ ] `package.json` version matches the tag
@@ -17,7 +20,7 @@ Run this checklist for every tagged release. The release is incomplete until eve
 - [ ] `npm pack --dry-run` with an isolated cache contains only the intended checker, schemas, spec, conformance document, README, package metadata, and licenses; `repository.url` uses npm's normalized form (`npm test` enforces both on the checkout; still confirm the release tarball)
 - [ ] Install the packed tarball in a clean temporary consumer and exercise its CLI; distinguish this from testing the checkout
 - [ ] `node scripts/check-search.mjs` and `git diff --check` pass
-- [ ] Tests and adopter revalidation use reviewed immutable action SHAs; verify the pushed candidate's exact-commit runs and annotations for runtime warnings
+- [ ] Tests and the manual retirement workflow use reviewed immutable action SHAs. Verify the pushed candidate’s CI, annotations and CodeQL results before publishing.
 - [ ] Validate `CITATION.cff` against the CFF schema and align its released version/date and immutable specification reference; see [citation scope](docs/citation.md)
 - [ ] `llms.txt` reflects current conformance levels and links
 - [ ] `npm run build:llms-full` leaves `llms-full.txt` unchanged (the test suite also fails on drift)
@@ -50,11 +53,12 @@ The stable `v1` GitHub Action tag is intentionally a moving convenience pointer.
 - [ ] Approved delivery commit is signed and verified; record its full SHA
 - [ ] Versioned tag created as a signed annotated tag (`git tag -s`) and independently verified
 - [ ] Tag pushed: `git push origin vX.Y.Z`
-- [ ] GitHub Release created via `gh release create vX.Y.Z`
-- [ ] Release notes attached (not just the commit message)
+- [ ] With release immutability enabled, create a draft and attach reviewed notes before publishing.
+- [ ] Build the npm tarball, audit-only ClawHub ZIP and spec from the verified release commit. Attach all three plus `SHA256SUMS` and its detached signature. Download from the draft and verify all hashes and the trusted signing fingerprint before publication.
+- [ ] Publish only the verified draft after approval. A correction to a locked asset requires a new version.
 - [ ] Latest-release flag set when appropriate
 - [ ] `gh release list --limit 5` shows the new release
-- [ ] Publishing the GitHub Release starts `.github/workflows/publish.yml`; approve its `npm` environment deployment. It publishes the release's own tarball through npm trusted publishing (OIDC, provenance) only after the tarball matches `SHA256SUMS`, passes `scripts/verify-release-tarball.sh` (every entry a regular file or directory under `package/`, listed once), and every file matches the tag. Never publish npm from a local token
+- [ ] Publishing the GitHub Release starts `.github/workflows/publish.yml`; approve its `npm` environment deployment. It publishes the release's own tarball through npm trusted publishing (OIDC, provenance) only after the pinned publisher key verifies `SHA256SUMS.sig` in the `file` namespace, the tarball matches `SHA256SUMS`, passes `scripts/verify-release-tarball.sh` (every entry a regular file or directory under `package/`, listed once), and every file matches the tag. Never publish npm from a local token
 - [ ] `npm view graceful-boundaries version` shows the new release, and `npm view graceful-boundaries dist.attestations` shows provenance
 - [ ] Publish the release's ClawHub ZIP with CLI 0.23.3 or later, which sends the standing MIT-0 acknowledgment, and always pass `--name graceful-boundaries-audit`; without it the CLI names the skill after the upload folder (1.5.7 was listed as "Clawhub"): `npx --yes clawhub@0.23.3 publish <unzipped-dir> --slug graceful-boundaries --name graceful-boundaries-audit --version X.Y.Z --changelog "<summary>"`
 - [ ] ClawHub shows the audit-only package at the new release version, display name `graceful-boundaries-audit`, uploaded file hashes equal to the release ZIP, and the provider security scan result recorded
@@ -66,7 +70,7 @@ The stable `v1` GitHub Action tag is intentionally a moving convenience pointer.
 - [ ] https://gracefulboundaries.dev/spec.md serves updated content
 - [ ] https://gracefulboundaries.dev/.well-known/assistant-guide.txt SHA-256 matches the in-repo `.sha256` sidecar (if present)
 - [ ] No 5xx or 4xx on the landing page after Pages deploy completes
-- [ ] Siteline still conforms to its claimed level
+- [ ] The published documentation labels Siteline historical. The new package passes the same positive fixture as the candidate.
 - [ ] ClawHub shows the correct version, MIT-0 license, audit-only content, and registry-generated card
 - [ ] GitHub exposes `Cite this repository`; any DOI in the citation resolves to the intended immutable record
 - [ ] Review [Scorecard findings](ops/trust/scorecard-review.md) against the delivered commit before any badge or result publication; an unavailable check remains unknown
@@ -75,12 +79,8 @@ The stable `v1` GitHub Action tag is intentionally a moving convenience pointer.
 
 This checklist instantiates the workflow in `LocalBrain/0_Across/Security Hardening Release Workflow 2026-05-29.md`. Update both when this checklist changes.
 
-## Hosted-site Siteline assessment
+## Hosted-site verification for Graceful Boundaries
 
-For changes to the hosted site or its machine-readable surfaces, assess the canonical site at https://gracefulboundaries.dev with Siteline before delivery review and after an authorized deployment. Retrieve an existing result when appropriate; respect scan limits and cached-result timestamps.
+Siteline is retired. Historical scans remain dated evidence. Before delivery, run the offline search contract, review the landing page in the designated browser, check local links and compare the generated full text with its sources. Keep unverified browser checks open.
 
-- Retain the result ID, scan timestamp, scanner and rubric versions, grade, score, findings, and repository commit. A shareable result requires confirmed storage.
-- Reconcile every finding against current source, generated output, and deployed evidence. Classify it as confirmed target work, scanner defect, deployment drift, stale or unreproduced, or informational. Record evidence and rationale for exceptions.
-- Resolve confirmed defects that affect the site's promised agent tasks before declaring acceptance. Do not add irrelevant APIs, feeds, contact forms, or commerce features merely to raise the grade.
-- Keep SNAP grades and passive standards panels separate from full GuideCheck, Graceful Boundaries, accessibility, or other applicable conformance checks. A high grade does not replace those checks.
-- Local candidate checks do not establish live acceptance. After deployment, verify the intended bytes and reconcile a scan of those deployed surfaces; a cached scan of earlier content remains historical evidence.
+After authorized deployment, verify Pages on the intended commit. Compare the live page, spec, both guides, contact, discovery files, schemas, badges, sitemap and crawler policy with the release. Run `npm run search:production` and verify the published install and reporting links. Review any failure before declaring delivery complete. The repository-specific retirement check does not substitute for deployed-site verification.

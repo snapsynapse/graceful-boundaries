@@ -1,9 +1,10 @@
 #!/usr/bin/env node
+"use strict";
 
 /**
  * Graceful Boundaries conformance checker.
  *
- * Tests a live service against the three conformance levels:
+ * Tests a live service against the conformance levels:
  *   N/A:     Not Applicable — no agentic interaction surface
  *   Level 0: Non-Conformant — limits exist but are not described
  *   Level 1: Structured Refusal — all non-success responses include core fields; 429s include limit fields
@@ -350,7 +351,13 @@ const UNSAFE_DISPLAY_CHARS = /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202
 
 /** Make one line of output safe to print: visible escapes, bounded length. */
 function sanitizeForDisplay(value, maxLength = MAX_DISPLAY_LENGTH) {
-  const text = String(value);
+  let text;
+  try {
+    text = String(value);
+  } catch {
+    // Neither the unprintable value nor its conversion error belongs in output.
+    text = "[unprintable]";
+  }
   const clipped = text.length > maxLength ? `${text.slice(0, maxLength)}... [truncated]` : text;
   return clipped.replace(
     UNSAFE_DISPLAY_CHARS,
@@ -1503,7 +1510,7 @@ async function main({ command = "node evals/check.js" } = {}) {
     progress(`Usage: ${command} <base-url> [--limits-path /path] [--json] [--check-cloaking] [--min-level N]`);
     progress("");
     progress("Examples:");
-    progress(`  ${command} https://siteline.to`);
+    progress(`  ${command} https://your-api.com`);
     progress(`  ${command} https://your-api.com --limits-path /.well-known/limits --json`);
     progress(`  ${command} https://your-api.com --min-level 2`);
     process.exit(1);

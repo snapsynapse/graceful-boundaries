@@ -8,11 +8,11 @@ bundle: graceful-boundaries
 home: https://github.com/snapsynapse/graceful-boundaries
 canonical_url: https://gracefulboundaries.dev/
 spec_url: https://gracefulboundaries.dev/spec.md
-spec_version: 1.5.8
+spec_version: 1.5.9
 license_code: MIT
 license_spec: CC-BY-4.0
 manifest_version: 2
-date: 2026-12-03
+date: 2026-12-21
 
 skills:
   - name: graceful-boundaries-audit
@@ -25,7 +25,7 @@ skills:
 
   - name: graceful-boundaries-builder
     file: SKILL-builder.md
-    sha256: 922cee848c842093c02483b3ac521bb1b39bb5a2b461654d9f1b9ca8e73d0413
+    sha256: 116804e9616a6e95fbe82b43a4dd7f120e60231df65a23f2ffa4025b6f8dff44
     role: builder
     description: |
       Implement Graceful Boundaries in an existing API or service. Adds

@@ -1,6 +1,6 @@
 # Adoption Validation
 
-Graceful Boundaries 1.5 made the standard easier to adopt. The next phase validates the core model against real services before adding normative fields or changing conformance levels.
+The adoption study is paused. The following criteria apply only if development resumes. The [ledger](adoption-evidence.md) records one portfolio implementation and no independent registered adopter.
 
 ## Validation target
 
@@ -53,4 +53,6 @@ Adoption evidence informs future releases as follows:
 
 ## Revalidation
 
-Registered services are checked weekly at their passively verifiable level. The workflow retains the checker's JSON report as a GitHub Actions artifact. A scheduled result is evidence about observed behavior at a point in time, not a certificate, safety claim, or endorsement.
+There are no active registered services. **Actions > Siteline retirement check > Run workflow** checks only the retired reference. It expects a reachable site, Level 0, HTTP 410 at `/api/limits` and HTTP 404 at `/.well-known/limits`. Review any change or network failure. Download the artifact within 90 days. Never count a successful retirement check toward adoption.
+
+If a new service is registered, review its URL and expected level before restoring positive monitoring. Review the JSON for public disclosure before retaining it. Record the run ID, commit, UTC check time, observed level, refusal evidence and SHA-256 in the ledger. A passive result cannot establish unobserved refusal behavior.

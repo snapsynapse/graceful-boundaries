@@ -68,7 +68,7 @@ npx graceful-boundaries check http://localhost:3000
 ## Production notes
 
 - Counters are in-memory and per-process. Behind a load balancer, back `take()` with a shared store (Redis `INCR` with `EXPIRE` is the usual swap).
-- Set `trust proxy` in Express if you are behind a reverse proxy, so `req.ip` reflects the caller. Without it every caller shares the proxy's address and one bucket.
+- Configure Express `trust proxy` for only the proxy addresses or exact hop topology you control, so `req.ip` reflects the caller. Do not enable blanket trust when callers can reach the app directly or traverse fewer proxies: forwarding headers may then be caller-controlled. Without proxy handling every caller shares the proxy's address and one bucket.
 - The in-memory store is for demonstration. It is bounded: expired counters are swept once a minute and at most `maxTrackedKeys` (default 10,000) are kept, with the oldest dropped first. A caller who can rotate through many addresses can therefore reset counters; enforce real limits in a shared store keyed on a network prefix.
 - Every rule in a limit's `limits` array is enforced, each as a per-caller request count over its window. On refusal the response describes the rule with the longest wait. Rule types that mean something other than a request count (cost, concurrency, dedup) need their own enforcement before you publish them.
 - Validate your bodies against the published schemas: https://gracefulboundaries.dev/schema/

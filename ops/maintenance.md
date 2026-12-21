@@ -1,6 +1,82 @@
-# Maintenance and Delivery Queue
+# Graceful Boundaries maintenance record
 
-Scope: Graceful Boundaries repository maintenance, trust evidence, and adoption validation. Reconciled and locally prepared on 2026-09-07.
+## Local preparation of the final 1.5.9 patch
+
+Prepared on December 21, 2026, on `codex/sunset-preparation` from `79f9396`. The version date is the preparation date. Check the [delivery steps](#conditional-final-patch-plan) and actual provider state before publishing. The prior 1.5.8 delivery record remains authoritative for that version. The patch does not change when the origin restrictions first shipped.
+
+The local release review covers the 342-test Node suite, standalone FastAPI checks, offline search, GuideCheck 2.0.0, citation validation, regenerated text, skill hashes, packaged consumer and signed-manifest tests. Verify CI, final commit identity, registry configuration, release assets and live delivery separately. A changed release commit requires a fresh ClawHub manifest and signed inventory.
+
+## Sunset preparation on 2026-12-21
+
+The project is [Inactive](../INTENT.md). Preserve access to 1.5.8 and the public domain. No new feature, release, registry submission, archive operation or outreach is scheduled. The [roadmap](../docs/roadmap.md) preserves the criteria for reconsidering proposals. Historical entries below describe their own dates.
+
+### What is available
+
+- The [1.5.8 release](https://github.com/snapsynapse/graceful-boundaries/releases/tag/v1.5.8), npm latest and the Action agree. Both remote tags `v1` and `v1.5.8` resolved to `4d26d0050f79f525f7247d2feef3ee2b3ed4a68e`. Pin that commit in CI. The npm tarball matched the downloaded GitHub release tarball byte for byte.
+- The downloaded checksum signature matched the recorded signing key fingerprint and all three files passed SHA-256 verification. The audit ZIP contains only `SKILL.md` and a derived MIT-0 `MANIFEST.yaml` naming the release commit. Use that file for the current skill. ClawHub still listed 1.5.7 as “Clawhub”.
+- The checker limits requests, total runtime, probe count and body size in 1.5.8. [Threat T-1](../SECURITY-AUDIT.md#t-1-the-checker-as-a-client-of-an-untrusted-service) covers hostile responses. The seeded parser tests, regression cases and linear HTML scan shipped. No further spec change is needed for that handoff.
+- [Siteline evidence](../docs/adoption-evidence.md) adds six scheduled reports after November 2. The proposed manual workflow now checks the documented retirement response, retains diagnostic evidence for 90 days and fails on unexpected results. The positive Level 4 gate runs against an offline fixture. The weekly trigger remains live until the workflow change reaches the default branch. Check for intervening runs before delivery. Keep Tests, CodeQL, Scorecard, Dependabot and private vulnerability reporting in place. GitHub confirmed the strict test check, PR requirement, SHA pinning, automated security updates and private reporting.
+
+### Local checker verification on 2026-12-21
+
+The default suite passed on the original checker, but extended runs with seeds `20261221`, `413209`, `901873`, `6007723` and `12903481` each stopped at a string conversion exception in the exported display helper. The focused regression reproduced the failure before the fix. No failure through the CLI or a deployed service was established.
+
+With the local fallback in place, each seed passed all 56 security tests on Node.js 26.15.1 without skips. At 5,000 cases per target across 19 targets and five seeds, all 475,000 generated parser cases completed. This is local test evidence. The published 1.5.8 release is unchanged. The [live comparison](../docs/adoption-evidence.md) returned Level 0 with both checkers after Siteline retired.
+
+### Local sunset checks
+
+On December 21, 2026, the local changes based on `79f9396` passed all 340 Node tests with deprecations treated as errors and no skips on Node 26.15.1. The five seeds above each passed all 59 security tests after strict mode was added. The separate in-process Python suite passed three tests using Python 3.13.9, FastAPI 0.168.4 and HTTPX 0.29.0. It checks discovery, headers, multiple counters, refusals, isolated callers, expiry and eviction.
+
+The local tarball passed the structural check. All 11 installed files matched the working tree. The installed CLI reported passive Level 4 with matching HTML and Markdown from the fixture, and the helper regression passed. This was an offline rehearsal with the existing version metadata. Never publish that tarball. The live Siteline check returned Level 0 with the expected 410 and 404 responses. The scheduled workflow remains on main until delivery.
+
+The [OpenSSF follow-up](trust/openssf-passing-2026-12-21.md#local-follow-up-on-december-21) distinguishes local repairs from the original assessment. GitHub confirmed both Scorecard dismissals and no remaining open code-scanning alerts. Advisory publication is a separate owner decision.
+
+### Local defensive follow-up on 2026-12-21
+
+The proposed npm workflow now authenticates the checksum manifest before reading its hashes or extracting the tarball. Its inline OpenSSH verifier pins the publisher public key matching the already recorded fingerprint `SHA256:e01ClOG6x4+h/LA0nobyQrQpCRrAYmFSIF2DmLR93pM`. A read-only check of the publisher's GitHub signing-key list matched that key on December 21. No private key or global signer configuration was accessed. Inline verification needs no new script in an older tag; the workflow's existing release prerequisites still apply. Key rotation needs a reviewed pin update.
+
+The two added regressions verify the exact public 1.5.8 signed manifest and reject altered content, missing or malformed signatures, a different namespace and a mismatched fingerprint. The fixtures are marked `-text` to preserve signed bytes. The complete Node suite passed all 342 tests on Node 26.15.1 with loopback enabled and no skips; OpenSSH was 10.5p1. `npm run search` and `git diff --check` passed. The [test prerequisites](../CONTRIBUTING.md#getting-started) now name Bash, tar and OpenSSH signature verification. The existing checker, package metadata and guide 2.0.8 bytes were retained, including their execution pins.
+
+Public security guidance preserves 1.5.8 as the first release with request-steering protections and explains that same-origin confinement is not network isolation. The Express and FastAPI examples now specify that proxy trust must be limited to controlled addresses or topology. These are defensive usage clarifications, not new conformance requirements. The published checker, release assets and workflows are unchanged. Delivery, hosted verification, support ownership, disclosure and account settings remain separate decisions.
+
+### Conditional final patch plan
+
+The next available patch observed on December 21 was 1.5.9. GitHub and npm were at 1.5.8 and ClawHub at 1.5.7. No tag or upload is authorized by this plan.
+
+1. Confirm the final scope, release date, npm publisher controls, available disk space and unused version on all three providers. Resolve disclosure decisions privately. Preserve 1.5.8 as the first release with the origin checks.
+2. Prepare the version surfaces and the dated changelog together using the [release checklist](../RELEASE_CHECKLIST.md). Include `docs/citation.md`, CLI examples and embedded dates. Update both execution pins and guide copies, propagate the guide digest, regenerate `llms-full.txt` and verify both skill hashes. Pin the preferred citation to the commit containing the final specification in a follow-up commit. Do not invent a future release SHA for the Action example.
+3. Repeat all local checks on the actual versioned files. Verify the page visually, inspect the exact signed commit and proposed PR, then verify Tests, CodeQL and the required branch checks. Merging to main publishes the root Pages site. Verify the merged commit, deployment, Scorecard, served bytes and production search before tagging.
+4. Build clean assets from that commit. Verify the signed annotated tag, sign the checksum inventory, upload the five files to a draft release titled Graceful Boundaries 1.5.9, and re-download and verify them before publishing. Immutable releases lock the assets and associated tag.
+5. Approve the npm environment only for the verified publish job. Compare registry bytes, provenance and a clean install. Publish the audited ZIP directly as 1.5.9 if authorized. No intermediate ClawHub release is needed. Move the signed `v1` Action alias only with explicit approval. Keep the earlier full SHA usable. Record the actual delivered versions and any failed stage.
+6. If a check fails, stop before the next external change. Re-read provider state before retrying. An immutable artifact error needs a new patch. A website regression needs a reviewed revert or correction. Do not silently reuse a version.
+
+### Maintainer decisions
+
+| Topic | Evidence and next action |
+|---|---|
+| Security | Review the [Scorecard decisions](trust/2026-11-08/code-scanning-dispositions.md) independently of security advisories. Check private advisories before opening or publishing anything. Keep disclosure decisions private until authorized. |
+| Package controls | Trusted publishing delivered 1.5.8. Verify npm access requires two-factor authentication and disallows tokens. Review whether stage publish permission is needed. Neither setting follows from the successful publish. |
+| Remaining coverage | The Node suite checks FastAPI statically. Run the separate [Python tests](../examples/middleware/fastapi/README.md#runtime-tests) to verify example behavior. Reconfirm reporting routes before the security contact expires on 2027-09-22. |
+| ClawHub | If staying at 1.5.8, reverify its signed ZIP before any authorized upload. If releasing a final patch, use that release’s verified ZIP instead. Use the [release checklist](../RELEASE_CHECKLIST.md), slug `graceful-boundaries` and display name `graceful-boundaries-audit`. Check version, both file hashes, generated card and scan. Do not rebuild from main. |
+| Release descriptions | Both hosted notes describe the pointer before its move. If edited, date the correction. After 1.5.7, `v1` moved to `4c02aa8`. After 1.5.8, it moved to `4d26d00`. Preserve tags, assets and npm versions. |
+| Pages | The maintainer owns the temporary root exception proposal in INTENT. The portfolio scanner flags root publication. Live requests for both the README and INTENT returned HTTP 200. Crawler exclusions cannot hide files. A curated deployment requires a separate decision. |
+
+### Delivery and recovery
+
+GitHub Pages publishes the root of `main`. A merge deploys the site and changes the live workflow. Before merging, check the exact PR commit, render the local page, and verify that only manual retirement checks are enabled in the candidate. After delivery, confirm Tests, CodeQL, Scorecard and Pages on the merged commit, compare published bytes and run `npm run search:production`. Follow the [search ledger](search-indexing.md) without resubmitting accepted requests. A live check of the existing site on December 21 found one sitemap page and zero defects or infrastructure failures.
+
+Do not point Pages at the current `docs/` directory. For a future migration, stage the full site first. Preserve the custom domain, landing page, images, badges, spec, schemas, both assistant guide URLs, security contact, robots, sitemap, both llms files and `/docs/agentic-surfaces.md`. Check content types, excluded paths and rendering. Keep the last working root tree available to restore if routes fail. Preserve the npm sources separately from the publication tree.
+
+### Queue reconciliation
+
+| Source | Outcome |
+|---|---|
+| November 8 release follow-up | Release 1.5.8, signed pointer, trusted publishing, guide pins and checker protections delivered. Registry, account and hosted copy decisions are above. Optional release helpers are deferred. |
+| November 25 teaching review | Consolidated the CI example, qualified timing and retry claims, and removed a workstation-specific path. The local level tutorial, recorded walkthroughs, draft introduction and documentation regrouping remain deferred. |
+| December 10 standards review | PR #32 merged. README, INTENT and portfolio status agree on Inactive. Root publication remains a separate decision. |
+| December 13 maintenance review | Transferred evidence, manual verification procedure, distribution and support boundaries here and to the adoption ledger. Updated the builder command and manifest. Provider actions require separate approval. |
+
+At the opening check, `main` matched `origin/main` at `79f9396` after a fast-forward. Tests, CodeQL, Scorecard and Pages passed there. Both local topic branches, `chore/repostatus-badge` at `aedf71b` and `codex/security-closeout` at `e462e30`, were already merged. Neither held unique work. There were no stashes, linked worktrees, local-only commits, open PRs or ordinary issues. This baseline excludes subsequent local edits.
 
 ## Baseline and local preparation
 
@@ -77,7 +153,7 @@ The maintainer asked for a thorough security assessment on 2026-12-03, approved 
 - Pages: `/`, `/spec.md`, `/.well-known/assistant-guide.txt` (guide 2.0.6, GuideCheck reference verifier 2.0.0 Level 3), `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, and `/index.html` return 200 and match the release commit byte for byte; unknown paths return 404.
 - Open at this record: ClawHub publication of the release ZIP with `--name graceful-boundaries-audit`, and a GitHub security advisory for the checker's cross-origin request steering and the publish workflow's tarball gap, which npm 1.5.7 and earlier carry. Both are maintainer actions; record their results here when done.
 
-## Ongoing delivery and validation queue
+## Historical delivery queue as of 2026-11-08
 
 Reconciled on 2026-11-08. The former first item, delivering the 1.5.5 maintenance diff as a signed commit and PR, closed with PR #6 and the 1.5.5 and 1.5.6 releases recorded above.
 
