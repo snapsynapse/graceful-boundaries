@@ -53,7 +53,7 @@ body:
     id: checker-output
     attributes:
       label: Checker output
-      description: Paste `npx graceful-boundaries check <url> --json` output.
+      description: Paste redacted JSON output from an authorized check. Omit private URLs and secrets.
       render: json
   - type: textarea
     id: friction

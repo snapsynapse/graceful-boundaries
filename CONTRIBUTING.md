@@ -17,10 +17,11 @@ There are no npm dependencies to install. The eval suite uses vanilla Node.js. R
 
 ## AI-assisted setup
 
-This repository publishes a GuideCheck assistant guide for bounded contributor work:
+Read the GuideCheck assistant guide for bounded contributor work.
 
+Literal
 ```bash
-curl -s https://gracefulboundaries.dev/.well-known/assistant-guide.txt
+curl -fsS https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 ```
 
 Before asking an assistant to follow the guide, verify it with [GuideCheck](https://guidecheck.org/verify) or a conformant local verifier. The guide is also committed at [assistant-guide.txt](assistant-guide.txt) for repository-local review.
@@ -29,11 +30,13 @@ The repo's agent-facing surfaces and current GuideCheck implementation details a
 
 ## Running the live conformance checker
 
+Replace: https://your-service.example -> a service origin you are authorized to check
+Customize
 ```bash
-node evals/check.js https://your-service.com
-node evals/check.js https://your-service.com --json
-node evals/check.js https://your-service.com --limits-path /.well-known/limits
-node evals/check.js https://your-service.com --check-cloaking
+node evals/check.js https://your-service.example
+node evals/check.js https://your-service.example --json
+node evals/check.js https://your-service.example --limits-path /.well-known/limits
+node evals/check.js https://your-service.example --check-cloaking
 ```
 
 ## Validation workflow
@@ -41,7 +44,7 @@ node evals/check.js https://your-service.com --check-cloaking
 Repository validation and deployed-service validation are separate phases:
 
 1. Run `npm test` offline before every pull request. This validates the checker, schemas, examples, middleware, agent behavior fixtures, and release metadata without contacting a service.
-2. Run `node evals/check.js https://your-service.com` against the deployed service after offline tests pass. This validates observable discovery and proactive-header behavior. Level 1 and Level 3 claims also require observing a real refusal response.
+2. Run `node evals/check.js https://your-service.example` against the deployed service after offline tests pass. This validates observable discovery and proactive-header behavior. Level 1 and Level 3 claims also require observing a real refusal response.
 
 Do not replace the offline suite with a live check. A live result describes one service at one point in time; it does not validate repository contracts.
 

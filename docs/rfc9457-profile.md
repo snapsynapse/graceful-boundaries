@@ -87,8 +87,12 @@ Graceful Boundaries requires `application/json` for API error responses. `applic
 
 ## Validation
 
-The published [JSON Schemas](https://gracefulboundaries.dev/schema/) set `additionalProperties: true`, so problem-details members (`type`, `title`, `status`, `instance`) pass through validation untouched. Validate your 429 body shapes against `refusal-429.schema.json` and everything else against `refusal.schema.json`; then run the checker for origin-aware SC-6 URL safety and conformance.
+Use the [base refusal schema](https://gracefulboundaries.dev/schema/refusal.schema.json) for non-429 errors. The [429 schema](https://gracefulboundaries.dev/schema/refusal-429.schema.json) references that base and requires two additional members. Register both schemas by their `$id` in an offline validator. Problem Details members such as `type`, `title`, `status` and `instance` are permitted. Check guidance URLs separately against the service origin (SC-6).
 
+The CLI checks discovery and proactive headers. Use controlled refusal examples to verify the response bodies.
+
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
 npx graceful-boundaries check https://your-service.example
 ```

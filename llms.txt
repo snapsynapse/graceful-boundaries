@@ -2,7 +2,7 @@
 
 > A specification for how services communicate their operational limits to humans and autonomous agents.
 
-Inactive at 1.5.9. Maintenance is discretionary. Passive checks cannot establish unobserved refusal behavior.
+Inactive. The specification is at 1.5.9, the final planned patch. Check the npm registry for the published CLI version. Maintenance is discretionary. Passive checks cannot establish unobserved refusal behavior.
 
 Graceful Boundaries combines three requirements.
 
@@ -21,14 +21,19 @@ Graceful Boundaries combines three requirements.
 
 ## Links
 
-- Specification: https://gracefulboundaries.dev/
+- Specification: https://gracefulboundaries.dev/spec.md
+- Project overview: https://gracefulboundaries.dev/
 - Full text for language models (spec, conformance, implementation guide, RFC 9457 profile, schemas): https://gracefulboundaries.dev/llms-full.txt
 - GitHub: https://github.com/snapsynapse/graceful-boundaries
+- Published CLI metadata: https://registry.npmjs.org/graceful-boundaries/latest (read the version field before recommending an exact package pin)
 - Full spec: https://github.com/snapsynapse/graceful-boundaries/blob/main/spec.md
 - Implementation guide: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/implementation-guide.md
 - Agentic surfaces disclosure: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/agentic-surfaces.md
-- Conformance checker: https://github.com/snapsynapse/graceful-boundaries/blob/main/evals/check.js (also `npx graceful-boundaries check <url>`; use `--min-level 0-4` for CI gates)
-- JSON Schemas (refusal, 429 refusal, limits discovery): https://gracefulboundaries.dev/schema/ (shape validation only; use the checker for origin-aware SC-6 URL safety)
+- Conformance checker: https://github.com/snapsynapse/graceful-boundaries/blob/main/evals/check.js (use `npx graceful-boundaries@latest check` with an authorized origin and an integer from 0 to 4 for `--min-level`)
+- Discovery schema: https://gracefulboundaries.dev/schema/limits.schema.json
+- Refusal schema: https://gracefulboundaries.dev/schema/refusal.schema.json
+- HTTP 429 schema: https://gracefulboundaries.dev/schema/refusal-429.schema.json
+- Schemas check shape. Validate machine-actionable URLs against the service origin separately (SC-6).
 - Middleware examples (Express, FastAPI, Workers, Hono): https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/middleware
 - Worked limits.json examples: https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/limits
 - RFC 9457 compatibility profile: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/rfc9457-profile.md
@@ -39,6 +44,7 @@ Graceful Boundaries combines three requirements.
 - Adoption evidence: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/adoption-evidence.md
 - Adoption validation plan: https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/adoption-validation.md
 - Assistant guide: https://gracefulboundaries.dev/.well-known/assistant-guide.txt
+- Private security reporting: https://gracefulboundaries.dev/.well-known/security.txt
 - GuideCheck standard: https://guidecheck.org/
 - Retired reference implementation (historical Level 4): https://siteline.to/
 
@@ -49,7 +55,8 @@ Graceful Boundaries combines three requirements.
 - `/.well-known/security.txt`: RFC 9116 security contact
 - `/.well-known/assistant-guide.txt`: GuideCheck assistant guide for bounded contributor work
 - `assistant-guide.txt`: repository-local copy of the assistant guide
-- `AGENTS.md` and `CLAUDE.md`: repository-local assistant instructions
+- `AGENTS.md` (also `GEMINI.md` and `.goosehints`) and `CLAUDE.md`: repository-local assistant instructions
+- `.claude/commands/assess.md`: repository shortcut to the audit skill
 - `SKILL.md` and `SKILL-builder.md`: audit and builder skill bundles
 - Find the versioned ClawHub audit ZIP and signed checksums at https://github.com/snapsynapse/graceful-boundaries/releases. Bundle contents include exactly `SKILL.md` and derived `MANIFEST.yaml`, under the accepted MIT-0 grant; ClawHub generates its card
 - `CITATION.cff`: specification-first citation metadata; no DOI is asserted

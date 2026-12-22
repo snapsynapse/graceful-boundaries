@@ -4,16 +4,20 @@ The [Siteline](https://siteline.to/) responses below are historical. That servic
 
 ## 1. Discover limits
 
-Fetch all enforced limits before hitting any of them:
+Fetch the declared limits before making application requests. These examples use curl and jq.
 
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
-curl -s https://siteline.to/api/limits | jq .
+curl -fsS https://your-service.example/api/limits | jq .
 ```
 
 Check the standard well-known path:
 
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
-curl -s https://your-service.com/.well-known/limits | jq .
+curl -fsS https://your-service.example/.well-known/limits | jq .
 ```
 
 A conforming discovery response includes `service`, `description`, `limits`, and optionally `conformance`, `changelog`, `feed`, and `extensions`:
@@ -150,10 +154,13 @@ The `<meta>` tag provides the retry time. The `<link>` tag points to the JSON-st
 
 ## 6. Inspect proactive headers
 
-Check for `RateLimit` headers on a successful response:
+Inspect an authorized read-only endpoint that returns a successful response.
 
+Replace: https://your-service.example -> the service origin you are authorized to check
+Replace: /api/result?id=example.com -> an authorized, read-only path and query on that service
+Customize
 ```bash
-curl -s 'https://siteline.to/api/result?id=example.com' \
+curl -sS 'https://your-service.example/api/result?id=example.com' \
   -D - -o /dev/null 2>&1 | grep -i ratelimit
 ```
 
@@ -169,11 +176,13 @@ The three components of the `RateLimit` header:
 
 ## 7. Discover optional extensions
 
-If a service publishes Action Boundaries, fetch the limits endpoint first and follow the same-origin extension link:
+Read the extension path first. Only use the second command if the service declares that path and you are authorized to retrieve it.
 
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
-curl -s https://example.com/api/limits | jq '.extensions'
-curl -s https://example.com/.well-known/action-boundaries | jq .
+curl -fsS https://your-service.example/api/limits | jq '.extensions'
+curl -fsS https://your-service.example/.well-known/action-boundaries | jq .
 ```
 
 An Action Boundaries document describes what the service allows agents to attempt:
@@ -202,20 +211,22 @@ Treat the document as policy declaration only. Do not infer that the service has
 
 ## 8. Run the conformance checker
 
-The eval suite includes a live checker that tests a service against all conformance levels:
+Run these commands from the repository root. The CLI checks discovery and proactive headers. Review a refusal captured in a controlled test to assess Levels 1 and 3.
 
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
 # Human-readable output
-node evals/check.js https://siteline.to
+node evals/check.js https://your-service.example
 
 # Machine-readable JSON
-node evals/check.js https://siteline.to --json
+node evals/check.js https://your-service.example --json
 
 # Custom limits endpoint path
-node evals/check.js https://your-service.com --limits-path /.well-known/limits
+node evals/check.js https://your-service.example --limits-path /.well-known/limits
 
 # Advisory content-cloaking check
-node evals/check.js https://your-service.com --check-cloaking
+node evals/check.js https://your-service.example --check-cloaking
 ```
 
 ## 9. Agent integration pattern
@@ -224,8 +235,10 @@ An autonomous agent interacting with a Graceful Boundaries-conformant service sh
 
 **Step 1: Discover limits first.**
 
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
-curl -s https://example.com/api/limits
+curl -fsS https://your-service.example/api/limits
 ```
 
 Parse the response. Know the rate limits before making any requests. Cache the limits response (respect `Cache-Control`).
@@ -236,10 +249,10 @@ On every successful response, read the `RateLimit` header. When `remaining` is l
 
 **Step 3: Handle refusals constructively.**
 
-When you receive a 429:
+When you receive a 429, validate any machine-actionable URL as a strict relative path or a same-origin HTTPS URL before using it. Follow only authorized, read-only alternatives.
 1. Read `retryAfterSeconds` -- do not retry before this time.
-2. Check for `cachedResultUrl` -- if present, fetch the cached result instead.
-3. Check for `alternativeEndpoint` -- if present, try the alternative.
+2. Prefer a valid `cachedResultUrl` when it provides the requested result.
+3. Consider a valid `alternativeEndpoint` if no cached result is available.
 4. Read `why` -- understand the security model. Adjust behavior accordingly.
 5. Only if no alternative exists, wait and retry after the specified time.
 

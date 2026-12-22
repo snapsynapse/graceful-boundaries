@@ -14,20 +14,22 @@ body:
     id: version
     attributes:
       label: Checker version
-      placeholder: npx graceful-boundaries@1.5.3
+      placeholder: "Version or full commit SHA"
     validations:
       required: true
   - type: textarea
     id: command
     attributes:
-      label: Exact command
+      label: Redacted command
+      description: Remove credentials, private hosts and sensitive arguments.
       render: shell
     validations:
       required: true
   - type: textarea
     id: output
     attributes:
-      label: Checker output
+      label: Redacted checker output
+      description: Report suspected vulnerabilities privately through the repository Security tab.
       render: json
     validations:
       required: true

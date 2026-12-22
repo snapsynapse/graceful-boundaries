@@ -38,9 +38,9 @@ Guidelines for AI agents working on the Graceful Boundaries repository.
 1. Run `npm test` — all 342 tests must pass.
 2. If you changed `spec.md`: update `CHANGELOG.md` with the change.
 3. If you added new spec requirements: add corresponding tests in `evals/`.
-4. If you changed the checker (`evals/check.js`): verify against a live service with `node evals/check.js https://siteline.to`.
+4. If you changed the checker (`evals/check.js`): use `node evals/check.js https://siteline.to` as a retirement check. Expect Level 0 with discovery responses 410 and 404. Use the offline fixture for positive Level 4 evidence.
 5. If you changed `package.json` or `evals/check.js`: update the matching `exec-sha256` pin in `assistant-guide.txt` (`npm test` fails until you do), then follow step 6.
-6. If you changed `assistant-guide.txt`: verify it with a GuideCheck verifier inside the guide's declared `verifier-conformance` range (currently 2.0.x) and keep the root and `/.well-known/assistant-guide.txt` copies byte-identical.
+6. If you changed `assistant-guide.txt`: verify it with a GuideCheck verifier inside the guide's declared `verifier-conformance` range (`>=2.0.0, <3.0.0`) and keep the root and `/.well-known/assistant-guide.txt` copies byte-identical.
 7. If you changed `index.html`: verify the page renders correctly.
 
 ## Key rules
@@ -54,11 +54,11 @@ Guidelines for AI agents working on the Graceful Boundaries repository.
 
 ## Version bumping
 
-- **PATCH** (1.2.x): typo fixes, documentation clarifications, test additions.
+- **PATCH** (1.5.x): typo fixes, documentation clarifications, test additions.
 - **MINOR** (1.x.0): new spec sections, new conformance checker features, new skills.
 - **MAJOR** (x.0.0): breaking changes to required fields, conformance level definitions, or response format.
 
-Update version in: `spec.md`, `package.json`, `README.md` (badge), `index.html` (footer), `CHANGELOG.md`.
+Follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for version surfaces, citations, execution pins, generated text and signed assets. Rebuild from the final reviewed commit after any change to the README or skill files.
 
 ## Files outside the spec bundle
 

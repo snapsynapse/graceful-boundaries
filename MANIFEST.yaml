@@ -17,7 +17,7 @@ date: 2026-12-21
 skills:
   - name: graceful-boundaries-audit
     file: SKILL.md
-    sha256: da1b62b6b9db460f4937d8fa6f79dcfb42ecd8d069a0c1c6de1c0c670ed04650
+    sha256: b7d7f7031d133712a112645bccc8896ea237f809ddc3cee166b44cf6d630b5c2
     role: audit
     description: |
       Assess any API or website's Graceful Boundaries conformance level
@@ -25,7 +25,7 @@ skills:
 
   - name: graceful-boundaries-builder
     file: SKILL-builder.md
-    sha256: 116804e9616a6e95fbe82b43a4dd7f120e60231df65a23f2ffa4025b6f8dff44
+    sha256: 91b367b7fae78b1e502a1dc0aebf9f1307f56d41c715f07f59f29f3b492fecfc
     role: builder
     description: |
       Implement Graceful Boundaries in an existing API or service. Adds

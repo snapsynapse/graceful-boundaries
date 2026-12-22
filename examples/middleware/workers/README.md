@@ -1,6 +1,6 @@
 # Graceful Boundaries for Cloudflare Workers
 
-Drop-in helper. Level 2 conformance out of the box; Level 4 with `proactiveHeaders: true`.
+This example serves discovery and structured rate-limit refusals. The binding does not return exact remaining capacity or reset time. Leave proactive headers off unless you can supply measured values to `gb.success()`.
 
 ## Install
 
@@ -22,8 +22,8 @@ const gb = gracefulBoundaries({
       limits: [{
         type: "ip-rate",
         maxRequests: 60,
-        windowSeconds: 3600,
-        description: "60 searches per IP per hour.",
+        windowSeconds: 60,
+        description: "60 searches per IP per minute at each Cloudflare location.",
       }],
       why: "Rate limits keep this free service available for everyone.",
     },
@@ -50,13 +50,12 @@ export default {
 
 ## Counting backends
 
-- **Cloudflare Rate Limiting binding** (recommended): declare in `wrangler.toml` and pass as the third argument to `check()`. Per-colo counting, no extra infrastructure.
+- **Cloudflare Rate Limiting binding** (recommended): declare in `wrangler.toml` and pass as the third argument to `check()`. Counting is per location. The [binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) accepts 10 or 60 seconds. Keep both the limit and period aligned with discovery. Replace the example namespace ID with one reserved for this rule.
 ```toml
-[[unsafe.bindings]]
+[[ratelimits]]
 name = "SEARCH_LIMITER"
-type = "ratelimit"
 namespace_id = "1001"
-simple = { limit = 60, period = 3600 }
+simple = { limit = 60, period = 60 }
 ```
 - **Fallback Map**: used automatically when no binding is passed. Best-effort only — isolates are ephemeral and per-colo. Fine for demos, not for enforcement. It is bounded: expired counters are swept once a minute and at most `maxTrackedKeys` (default 10,000) are kept, oldest dropped first.
 - **Several rules on one limit**: every rule in a limit's `limits` array is enforced. Pass an array of bindings in the same order as the rules; a rule with no binding uses the fallback Map. On refusal the response describes the rule with the longest wait.
@@ -65,8 +64,10 @@ simple = { limit = 60, period = 3600 }
 
 ## Verify
 
+Replace: https://your-service.example -> the authorized service origin
+Customize
 ```bash
-npx graceful-boundaries check https://my-worker.example.workers.dev
+npx graceful-boundaries check https://your-service.example
 ```
 
 The spec's Appendix A covers edge runtime considerations (jitter, per-colo counting): https://gracefulboundaries.dev/spec.md
