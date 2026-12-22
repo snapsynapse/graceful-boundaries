@@ -7,7 +7,7 @@ body:
     id: url
     attributes:
       label: Service URL
-      description: Enter the canonical deployed URL. The checker will verify the available conformance evidence.
+      description: Enter the public service origin you are authorized to submit. Do not include credentials or private URLs. Reviews are discretionary.
       placeholder: https://api.example.com/
     validations:
       required: true

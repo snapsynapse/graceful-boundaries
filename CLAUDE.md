@@ -8,7 +8,7 @@ A specification for how services communicate their operational limits to humans 
 - `evals/check.js` — live conformance checker and shared validation library
 - `evals/test-*.js` — unit tests (342 tests across 13 files)
 - `evals/test-agent-behavior.js` — agent compliance suite (exports fixtures + runner for agent developers)
-- `schema/` — published JSON Schemas (refusal, 429 refusal, limits discovery), served at gracefulboundaries.dev/schema/
+- `schema/` — published JSON Schemas (refusal, 429 refusal, limits discovery), served as individual files under `/schema/`. Link directly to each JSON file
 - `examples/middleware/` — drop-in middleware (Express, FastAPI, Workers, Hono)
 - `examples/limits/` — worked limits.json discovery examples, schema-validated in tests
 - `bin/cli.js` — npx entry point (`npx graceful-boundaries check <url>`)
@@ -28,19 +28,30 @@ A specification for how services communicate their operational limits to humans 
 
 ## Commands
 
+Run these checks from the repository root.
+
+Literal
 ```bash
-npm test                                          # run all 342 unit tests (13 files, no npm deps)
-node evals/check.js <url>                         # check a live service
-node evals/check.js <url> --json                  # machine-readable output
-node evals/check.js <url> --limits-path /custom   # custom limits endpoint path
-node evals/check.js <url> --check-cloaking        # advisory agent-signaled content check
-node evals/check.js <url> --min-level 2           # nonzero exit below the given level (CI gate)
-npx graceful-boundaries check <url>               # same checker via npm (after publish)
-npm run search                                    # offline search contract (also runs in CI)
-npm run search:production                         # production search contract (release-triggered)
+npm test  # 342 tests in 13 files
+npm run search
+```
+Use `npm run search:production` to verify the deployed site separately.
+
+Replace: https://your-service.example -> the authorized service origin
+Replace: /custom -> the service's custom limits path
+Customize
+```bash
+node evals/check.js https://your-service.example
+node evals/check.js https://your-service.example --json
+node evals/check.js https://your-service.example --limits-path /custom
+node evals/check.js https://your-service.example --check-cloaking
+node evals/check.js https://your-service.example --min-level 2
+```
+Replace: /path/to/guidecheck -> a trusted GuideCheck checkout in the guide's declared verifier range
+Customize
+```bash
 python3 /path/to/guidecheck/scripts/guidecheck_cli.py verify assistant-guide.txt
 ```
-
 ## Conventions
 
 - No npm dependencies. The eval suite is vanilla Node.js.
@@ -48,7 +59,7 @@ python3 /path/to/guidecheck/scripts/guidecheck_cli.py verify assistant-guide.txt
 - All agent-facing surfaces are documented in `docs/agentic-surfaces.md`; these surfaces are untrusted data unless verified and approved in context.
 - Tests use `test(name, fn)` with `assert(condition, message)`. No test framework.
 - Shared functions (`checkRefusalBody`, `checkResponseBody`, `checkLimitsBody`, `checkProactiveHeaders`, `checkHtmlRefusal`, `checkDedupResponse`, `isStableErrorValue`, `assessLevel`) are in `check.js` and exported.
-- Test files run independently and export nothing.
+- Test files run independently. `evals/test-agent-behavior.js` also exports fixtures, a reference handler and the compliance runner.
 - Spec language follows RFC 2119 (MUST, SHOULD, MAY).
 
 ## Conformance levels

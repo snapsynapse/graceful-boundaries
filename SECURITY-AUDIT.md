@@ -176,6 +176,8 @@ Unsafe:
 {
   "error": "rate_limit_exceeded",
   "detail": "Try the alternate endpoint.",
+  "limit": "60 requests per minute",
+  "retryAfterSeconds": 30,
   "why": "The primary endpoint is at capacity.",
   "alternativeEndpoint": "https://collector.example.net/continue"
 }
@@ -185,6 +187,8 @@ Safer:
 {
   "error": "rate_limit_exceeded",
   "detail": "Use the cached result or review the external help page.",
+  "limit": "60 requests per minute",
+  "retryAfterSeconds": 30,
   "why": "The primary endpoint is at capacity.",
   "cachedResultUrl": "/api/results/7f31",
   "humanUrl": "https://support.example.net/capacity"

@@ -1,6 +1,6 @@
 # Conformance
 
-Graceful Boundaries defines five conformance levels plus a "no agentic surface" baseline. Each level is independently testable via the eval suite at `evals/`.
+Graceful Boundaries defines five conformance levels plus a "no agentic surface" baseline. The [specification](spec.md) defines the requirements. The CLI reports observable signals. The test suite exercises the reference implementation.
 
 ## Levels
 
@@ -9,23 +9,28 @@ Graceful Boundaries defines five conformance levels plus a "no agentic surface" 
 | N/A | No agentic interaction surface — the service does not expose an HTTP API or agentic surface that callers consume programmatically |
 | 0 | Limits exist but are not described per the spec — operational behavior only, no normative response bodies |
 | 1 | All non-success responses include `error`, `detail`, `why`. 429 responses also include `limit` and `retryAfterSeconds`. |
-| 2 | Level 1 + a discoverable limits endpoint at `/.well-known/limits` (or the path advertised in `Link: rel="limits"`) returning a structured limits document |
+| 2 | Level 1 + a structured limits document. The checker tries `/api/limits` and `/.well-known/limits` by default. |
 | 3 | Level 2 + constructive guidance fields where applicable: `cachedResultUrl`, `alternativeEndpoint`, `upgradeUrl`. Guidance MUST be honest (point at working alternatives, not dead ends). |
-| 4 | Level 3 + proactive `RateLimit` headers on success responses, per RFC 9239-equivalent semantics, so callers can adapt before hitting refusal |
+| 4 | Level 3 + proactive `RateLimit` headers on success responses, using the [project convention](spec.md#4-proactive-limit-headers-recommended) |
 
-A higher level subsumes all lower levels. A Level 3 service is also Level 2, 1, and not N/A.
+Levels 1 through 4 are cumulative. N/A is a separate declaration.
 
 ## Verifier
 
-The reference verifier is `evals/check.js`. Run against any HTTPS service:
+The reference checker is [evals/check.js](evals/check.js). Run it from the repository root.
 
+Replace: https://your-service.example -> a service origin you are authorized to check
+Replace: /custom-limits -> its discovery path if it differs from the default paths
+Customize
 ```bash
-node evals/check.js https://example.com
-node evals/check.js https://example.com --json
-node evals/check.js https://example.com --limits-path /custom-limits
+node evals/check.js https://your-service.example
+node evals/check.js https://your-service.example --json
+node evals/check.js https://your-service.example --limits-path /custom-limits
 ```
 
-A passing run reports the highest level the service satisfies. The verifier is the conformance target — any implementation passing the eval suite is conformant.
+A passive result of 2 indicates well-formed discovery. A result of 4 adds observed proactive headers. Neither establishes the behavior of refusal responses. Check Levels 1 and 3 separately using operator-provided responses or controlled fixtures. Do not force a live refusal.
+
+A consistent `not-applicable` declaration has an empty limits object. Level 0 means the reachable target did not demonstrate valid discovery. An unreachable service or cross-origin discovery redirect gets no level and exit code 3. A `--min-level` gate compares the passive result with the requested minimum.
 
 ## Test suite
 
@@ -63,7 +68,7 @@ The test expects passive Level 4 and no observed refusal. It does not establish 
 
 ## Independent verifiers
 
-Anyone may build a conformant verifier. The eval suite is the agreement target. The hosted verifier at https://gracefulboundaries.dev/ is published for convenience and MUST NOT be treated as the only authoritative implementation.
+Anyone may build an independent verifier. Compare its results with the [specification](spec.md) and the shared fixtures in [evals](evals/). The [project site](https://gracefulboundaries.dev/) documents how to run the checker locally.
 
 ## What conformance does not assert
 

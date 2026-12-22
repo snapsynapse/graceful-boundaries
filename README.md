@@ -4,19 +4,25 @@
 
 Graceful Boundaries defines how APIs publish limits and explain refusals. The checker reports what a caller can observe and suggests the next change.
 
-**Inactive at 1.5.9.** The [specification](spec.md), [release files](https://github.com/snapsynapse/graceful-boundaries/releases) and examples remain available. Maintenance is discretionary. No further releases or support schedule are planned. [Report security issues privately](SECURITY.md).
+**Inactive.** Version 1.5.9 is the final planned patch. The [specification](spec.md), examples and [published releases](https://github.com/snapsynapse/graceful-boundaries/releases) remain available. Maintenance is discretionary. [Report security issues privately](SECURITY.md).
 
 [![License: CC-BY-4.0 spec, MIT code](https://img.shields.io/badge/License-CC--BY--4.0%20spec%20%7C%20MIT%20code-lightgrey.svg)](#license)
 [![Version](https://img.shields.io/badge/version-1.5.9-blue.svg)](CHANGELOG.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/snapsynapse/graceful-boundaries/test.yml?label=tests)](https://github.com/snapsynapse/graceful-boundaries/actions)
 [![ClawHub](https://img.shields.io/badge/ClawHub-audit%20skill-blue)](https://clawhub.ai/snapsynapse/skills/graceful-boundaries)
 
+[![Watch Graceful Boundaries for the record on YouTube](https://i.ytimg.com/vi/k292Bc5umGU/mqdefault.jpg)](https://youtube.com/watch?v=k292Bc5umGU)
+
+[Watch *Graceful Boundaries: for the record*](https://youtube.com/watch?v=k292Bc5umGU) (2:38, December 2026). The video shows how Siteline published limits, what a caller could learn from a refusal and why the project became inactive. The Siteline demonstration is historical.
+
 ## Check a service
+
+Use Node.js 18 or later. The command runs the latest published [npm checker](https://npmjs.com/package/graceful-boundaries). For the exact checker in this checkout, run `node evals/check.js` with the same service origin. See [Add the check to CI](#add-the-check-to-ci) for a fixed source revision.
 
 Replace: https://your-service.example -> the service origin you are authorized to check
 Customize
 ```bash
-npx graceful-boundaries@1.5.9 check https://your-service.example
+npx graceful-boundaries@latest check https://your-service.example
 ```
 The checker has no runtime dependencies. When it can assess the service, it suggests how to reach the next level. Use `--json` for the same result in CI or agent workflows.
 
@@ -65,6 +71,7 @@ These examples show how [Siteline](https://siteline.to/) communicated limits bef
 ```json
 {
   "service": "Siteline",
+  "description": "Website readiness scanner.",
   "limits": {
     "scan": {
       "endpoint": "/api/scan",
@@ -142,12 +149,17 @@ Run the checker with Node.js 18 or later. Use a service you are authorized to ch
 Replace: https://your-service.example -> the deployed service origin
 Customize
 ```bash
-npx graceful-boundaries@1.5.9 check https://your-service.example --json
-npx graceful-boundaries@1.5.9 check https://your-service.example --min-level 2
-npx graceful-boundaries@1.5.9 check https://your-service.example --check-cloaking
+npx graceful-boundaries@latest check https://your-service.example --json
+npx graceful-boundaries@latest check https://your-service.example --min-level 2
+npx graceful-boundaries@latest check https://your-service.example --check-cloaking
 ```
 
-Exit codes: `0` check completed, `1` invalid arguments or URL, `2` confirmed level below `--min-level`, `3` service unreachable or redirecting to another origin. Neither gets a conformance level; they are not reported as Level 0. A base URL with a username, password, query string, or fragment is refused with exit code `1`.
+| Exit | Meaning |
+|---|---|
+| 0 | The check completed and any requested minimum was met. |
+| 1 | Invalid arguments or origin. Omit credentials, query strings and fragments. |
+| 2 | The observed result fell below `--min-level`. |
+| 3 | The service was unreachable or redirected discovery to a different origin. No level was assigned. |
 
 The checker treats the service it checks as untrusted. It stays on the origin you give it: cross-origin redirects are reported, not followed (a plain-http URL that redirects to https on the same host is checked on https, and the report says so), and it probes only `GET` and `HEAD` endpoints declared as plain paths, at most 10 of them. Each request times out after 15 seconds, a run after 120 seconds, and response bodies over 1 MB are refused. Human-readable and `--json` output escape control characters, so text from the service cannot rewrite a terminal or issue CI workflow commands.
 
@@ -209,10 +221,10 @@ For a step-by-step walkthrough with code samples, see the **[implementation guid
 
 Use the examples as a starting point and verify behavior on the deployed service.
 
-1. **Copy a middleware example** -- dependency-free Level 2 implementations (Level 4 with one flag) for [Express, FastAPI, Cloudflare Workers, and Hono](examples/middleware/).
+1. **Adapt a middleware example.** Start with the discovery and refusal helpers for [Express, FastAPI, Cloudflare Workers, and Hono](examples/middleware/). Verify every applicable response class and supply accurate counters before claiming a level.
 2. **Copy the nearest limits.json** -- complete discovery responses for a [SaaS API, free scanner, LLM API, and content site](examples/limits/).
-3. **Validate your body shapes** -- published [JSON Schemas](schema/) for refusals, 429s, and the discovery endpoint, served at `https://gracefulboundaries.dev/schema/`. Importable into OpenAPI and CI validators; run the checker for origin-aware SC-6 URL safety and conformance.
-4. **Verify** -- `npx graceful-boundaries@1.5.9 check https://your-service.example`, then gate it in CI with the GitHub Action above.
+3. **Validate your body shapes** -- Use the schemas for [refusals](https://gracefulboundaries.dev/schema/refusal.schema.json), [429 responses](https://gracefulboundaries.dev/schema/refusal-429.schema.json) and [discovery](https://gracefulboundaries.dev/schema/limits.schema.json). Check each guidance URL against the service origin separately (SC-6).
+4. **Verify** -- `npx graceful-boundaries@latest check https://your-service.example`, then gate it in CI with the GitHub Action above.
 5. **Declare** -- request a listing in [ADOPTERS.md](ADOPTERS.md) and embed a [conformance badge](ADOPTERS.md#badges).
 
 Already emitting RFC 9457 Problem Details? You can adopt without changing your content type: see the [RFC 9457 compatibility profile](docs/rfc9457-profile.md).
@@ -280,7 +292,7 @@ The specification and documentation are CC-BY-4.0. The checker and reference cod
 
 Graceful Boundaries is a [PAICE.work](https://paice.work/) project. PAICE.work PBC is a public benefit corporation dedicated to enabling safer and more effective People+AI collaboration. We believe that clear, honest communication between services and their callers (human or AI agent) is foundational to trustworthy AI infrastructure. This specification is part of that mission.
 
-The patterns in this spec emerged from building [Siteline](https://siteline.to/), an AI agent readiness scanner, where the quality of the refusal matters as much as the enforcement.
+The patterns in this specification emerged from building [Siteline](https://siteline.to/), an agent-readiness scanner. Callers needed to know what to do when a scan was refused.
 
 For the audit skill, choose the versioned ClawHub ZIP from [GitHub Releases](https://github.com/snapsynapse/graceful-boundaries/releases) and verify its signed checksum. Check the version on [ClawHub](https://clawhub.ai/snapsynapse/skills/graceful-boundaries) before installing.
 

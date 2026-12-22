@@ -72,7 +72,10 @@ Many services enforce limits at multiple levels (global, per-key, per-endpoint).
 {
   "error": "rate_limit_exceeded",
   "limitType": "ip-rate",
-  "detail": "..."
+  "limit": "60 requests per IP per minute",
+  "retryAfterSeconds": 30,
+  "detail": "Wait 30 seconds before retrying.",
+  "why": "Per-client limits preserve shared capacity."
 }
 ```
 
@@ -101,7 +104,12 @@ The discovery endpoint doesn't signal which endpoints are designed for machine c
   "endpoint": "/admin/dashboard",
   "method": "GET",
   "agentCapable": false,
-  "limits": [...]
+  "limits": [{
+    "type": "ip-rate",
+    "maxRequests": 60,
+    "windowSeconds": 60,
+    "description": "60 requests per IP per minute."
+  }]
 }
 ```
 

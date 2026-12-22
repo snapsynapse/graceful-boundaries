@@ -49,9 +49,14 @@ function refusalResponse(res, status, fields) {
   if (status === 429) required.push("limit", "retryAfterSeconds");
 
   for (const field of required) {
-    if (!fields[field]) throw new Error(`Missing required field: ${field}`);
+    const value = fields[field];
+    const valid = field === "retryAfterSeconds"
+      ? Number.isInteger(value) && value >= 0
+      : typeof value === "string" && value.trim().length > 0;
+    if (!valid) throw new Error(`Missing or invalid field: ${field}`);
   }
 
+  if (!/^[a-z0-9_]+$/.test(fields.error)) throw new Error("Invalid error code");
   if (status === 429) {
     res.setHeader("Retry-After", String(fields.retryAfterSeconds));
   }
@@ -99,15 +104,15 @@ refusalResponse(res, 400, {
 // 404 — Not found
 refusalResponse(res, 404, {
   error: "not_found",
-  detail: "No user exists with ID 12345.",
-  why: "User records are permanent. If a user was never created, this ID is invalid."
+  detail: "Check the identifier and your access to the resource.",
+  why: "Only resources available to this caller can be returned."
 });
 
 // 500 — Internal error
 refusalResponse(res, 500, {
   error: "internal_error",
-  detail: "The database connection pool is exhausted. This is usually transient.",
-  why: "The storage backend is under heavy load.",
+  detail: "The service cannot complete the request. Try again in 30 seconds.",
+  why: "The service is temporarily unable to process requests.",
   retryAfterSeconds: 30
 });
 ```
@@ -237,12 +242,12 @@ if (rateLimitExceeded) {
 
   // Prefer cached result if available
   if (cachedResult) {
-    guidance.cachedResultUrl = `/api/result?id=${resourceId}`;
+    guidance.cachedResultUrl = `/api/result?id=${encodeURIComponent(resourceId)}`;
   }
 
   // Offer alternative endpoint if applicable
   if (alternativeAvailable) {
-    guidance.alternativeEndpoint = `/api/lightweight-result?id=${resourceId}`;
+    guidance.alternativeEndpoint = `/api/lightweight-result?id=${encodeURIComponent(resourceId)}`;
   }
 
   // Always include human fallback
@@ -320,13 +325,14 @@ function rateLimitHeaders(rateCheck) {
   };
 }
 
-// Edge runtime
-return new Response(JSON.stringify(result), {
-  headers: {
-    ...rateLimitHeaders(rateCheck),
-    "Content-Type": "application/json"
-  }
-});
+function successResponse(result, rateCheck) {
+  return new Response(JSON.stringify(result), {
+    headers: {
+      ...rateLimitHeaders(rateCheck),
+      "Content-Type": "application/json"
+    }
+  });
+}
 ```
 
 ### Step 3: Update your conformance declaration
@@ -339,29 +345,33 @@ return new Response(JSON.stringify(result), {
 
 ## Verifying your implementation
 
-Run the conformance checker against your service:
+Run the checker from the repository root. It observes discovery and proactive headers. Test refusal bodies separately with controlled examples.
 
+Replace: https://your-service.example -> a service origin you are authorized to check
+Customize
 ```bash
 # Basic check
-node evals/check.js https://your-service.com
+node evals/check.js https://your-service.example
 
 # Custom limits endpoint path
-node evals/check.js https://your-service.com --limits-path /.well-known/limits
+node evals/check.js https://your-service.example --limits-path /.well-known/limits
 
 # Machine-readable output
-node evals/check.js https://your-service.com --json
+node evals/check.js https://your-service.example --json
 ```
 
-Run the unit tests to validate response format correctness:
+Run the repository tests to check the reference examples and validators.
 
+Literal
 ```bash
 npm test
 ```
 
-If you use an AI assistant to adapt these examples, review and verify this repository's GuideCheck guide first:
+Fetch the contributor guide for review and verify it with [GuideCheck](https://guidecheck.org/verify) before asking an assistant to follow it.
 
+Literal
 ```bash
-curl -s https://gracefulboundaries.dev/.well-known/assistant-guide.txt
+curl -fsS https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 ```
 
 The guide is a bounded assistant-facing instruction surface for contributor and implementation work. GuideCheck conformance is not a safety claim; read the guide before authorizing an assistant to follow it.

@@ -57,6 +57,7 @@
     "inLanguage": "en",
     "url": "https://gracefulboundaries.dev/",
     "mainEntityOfPage": { "@type": "WebPage", "@id": "https://gracefulboundaries.dev/" },
+    "version": "1.5.9",
     "datePublished": "2026-03-15",
     "dateModified": "2026-12-21",
     "author": { "@id": "https://gracefulboundaries.dev/#founder" },
@@ -106,12 +107,8 @@
     "name": "PAICE.work",
     "legalName": "PAICE.work PBC",
     "url": "https://paice.work/",
-    "logo": "https://paice.work/logo.png",
-    "founder": { "@id": "https://gracefulboundaries.dev/#founder" },
-    "sameAs": [
-      "https://github.com/snapsynapse",
-      "https://paice.work/"
-    ]
+    "logo": "https://paice.work/PAICE_logo.png",
+    "founder": { "@id": "https://gracefulboundaries.dev/#founder" }
   }
   </script>
 
@@ -122,7 +119,7 @@
     "@type": "Person",
     "@id": "https://gracefulboundaries.dev/#founder",
     "name": "Sam Rogers",
-    "url": "https://paice.work/",
+    "url": "https://sam-rogers.com/",
     "worksFor": { "@id": "https://gracefulboundaries.dev/#organization" },
     "sameAs": [
       "https://github.com/snapsynapse"
@@ -375,6 +372,7 @@
     }
     .code-block { text-align: left; }
     /* Let grid items shrink below their pre content so code scrolls instead of widening the page */
+    .code-grid pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     .code-grid > *, .pillars > *, .steps > * { min-width: 0; }
     .code-block h3 { font-size: 0.95rem; margin-bottom: 0.75rem; }
     .code-block .annotation {
@@ -508,7 +506,7 @@
     <h1>Graceful Boundaries</h1>
     <p class="subtitle">A specification for how services communicate their operational limits to humans and autonomous agents.</p>
     <p class="byline">
-      By <a href="https://paice.work/" rel="author">Sam Rogers</a>, <a href="https://paice.work/">PAICE.work PBC</a>
+      By <a href="https://sam-rogers.com/" rel="author">Sam Rogers</a>, <a href="https://paice.work/">PAICE.work PBC</a>
       <span class="sep">&middot;</span>
       Published <time datetime="2026-03-15">March 15, 2026</time>
       <span class="sep">&middot;</span>
@@ -518,7 +516,7 @@
       <span class="sep">&middot;</span>
       <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC&nbsp;BY&nbsp;4.0</a>
     </p>
-    <p class="hook"><strong>Inactive at 1.5.9.</strong> The specification, checker and examples remain available. Maintenance is discretionary. No further releases are planned.</p>
+    <p class="hook"><strong>Inactive.</strong> Version 1.5.9 is the final planned patch. The specification, checker and examples remain available. Maintenance is discretionary.</p>
 
     <div class="pillars">
       <div class="pillar">
@@ -553,6 +551,7 @@
         <h3>Discovery endpoint</h3>
 <pre>{
   "service": "Siteline",
+  "description": "Website readiness scanner.",
   "limits": {
     "scan": {
       "endpoint": "/api/scan",
@@ -566,28 +565,23 @@
         "type": "resource-dedup",
         "maxRequests": 1,
         "windowSeconds": 86400,
-        "description": "Repeat scans reuse a
-          same-day result for the submitted
-          URL scope when scanner and rubric
-          versions match. ..."
+        "returnsCached": true,
+        "description": "Reuse a matching same-day scan."
       }]
     }
   }
 }</pre>
-        <p class="annotation">Agents learn every limit before hitting any of them.</p>
+        <p class="annotation">Callers can plan requests using the published limits.</p>
       </div>
 
       <div class="code-block">
         <h3>Structured refusal (429)</h3>
 <pre>{
   "error": "rate_limit_exceeded",
-  "detail": "You can run up to 10 scans per hour.
-             Try again in 2400 seconds.",
+  "detail": "Try again in 2400 seconds.",
   "limit": "10 scans per IP per hour",
   "retryAfterSeconds": 2400,
-  "why": "Siteline is a free service. Rate limits
-          keep it available for everyone and
-          prevent abuse.",
+  "why": "Limits keep the free service available.",
   "alternativeEndpoint": "/api/result?id=example.com"
 }</pre>
         <p class="annotation">The caller knows what, when, why, and where to go instead.</p>
@@ -672,11 +666,8 @@
         <h3>Action refusal</h3>
 <pre>{
   "error": "approval_required",
-  "detail": "A human must approve purchases over
-             100 USD before the agent can continue.",
-  "why": "Purchases above this threshold create
-          financial obligations that require
-          explicit approval.",
+  "detail": "Get approval for purchases over 100 USD.",
+  "why": "The buyer must approve this expense.",
   "action": "purchase",
   "approvalUrl": "/approve/purchase/abc123",
   "humanUrl": "/support"
@@ -732,9 +723,9 @@
 
     <p style="margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-muted);">
       For code samples at each level, see the <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/implementation-guide.md" target="_blank" rel="noopener">implementation guide</a>.
-      Drop-in <a href="https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/middleware" target="_blank" rel="noopener">middleware examples</a> (Express, FastAPI, Workers, Hono) deliver Level 2 by copy-paste,
-      <a href="https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/limits" target="_blank" rel="noopener">worked limits.json examples</a> cover common service shapes,
-      and <a href="/schema/limits.schema.json">published JSON Schemas</a> validate refusal and discovery body shapes in CI; run the checker for origin-aware URL safety.
+      Adapt the <a href="https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/middleware" target="_blank" rel="noopener">middleware examples</a> for Express, FastAPI, Workers or Hono. The
+      <a href="https://github.com/snapsynapse/graceful-boundaries/tree/main/examples/limits" target="_blank" rel="noopener">worked limits.json examples</a> cover common service shapes.
+      Use the JSON Schemas for <a href="/schema/limits.schema.json">discovery</a>, <a href="/schema/refusal.schema.json">refusals</a> and <a href="/schema/refusal-429.schema.json">429 responses</a> in CI. Check guidance URLs against the service origin separately.
       Already on RFC 9457 Problem Details? See the <a href="https://github.com/snapsynapse/graceful-boundaries/blob/main/docs/rfc9457-profile.md" target="_blank" rel="noopener">compatibility profile</a>.
     </p>
 
@@ -758,12 +749,12 @@ See spec for response class requirements and constructive guidance.</pre>
   <div class="container">
     <div class="eval-block">
       <h2>Evaluate your API</h2>
-      <p>Use Node.js 18 or later to check a service you are authorized to evaluate. For the pinned GitHub Action and guide verification, see the <a href="https://github.com/snapsynapse/graceful-boundaries#add-the-check-to-ci">repository instructions</a>.</p>
+      <p>Use Node.js 18 or later to check a service you are authorized to evaluate. These commands run the latest published <a href="https://npmjs.com/package/graceful-boundaries">npm checker</a>. For the pinned GitHub Action and guide verification, see the <a href="https://github.com/snapsynapse/graceful-boundaries#add-the-check-to-ci">repository instructions</a>.</p>
       <p>Replace: https://your-service.example -&gt; the deployed service origin</p>
       <div>Customize</div>
-<pre>npx graceful-boundaries@1.5.9 check https://your-service.example
-npx graceful-boundaries@1.5.9 check https://your-service.example --check-cloaking
-npx graceful-boundaries@1.5.9 check https://your-service.example --min-level 2</pre>
+<pre>npx graceful-boundaries@latest check https://your-service.example
+npx graceful-boundaries@latest check https://your-service.example --check-cloaking
+npx graceful-boundaries@latest check https://your-service.example --min-level 2</pre>
 
       <p class="ref">
         Retired reference implementation: <a href="https://siteline.to/">Siteline</a> (historical Level 4). Unit suite: 342 tests.

@@ -6,7 +6,9 @@ Scope: Graceful Boundaries implementation validation. This ledger records eviden
 
 The released 1.5.8 checker and the local display fix produced identical Level 0 results. [Siteline](https://siteline.to/) identifies the service as retired. The limits API returned HTTP 410 and the well-known path returned 404. The API reports a December 1 closure date, while the retained December 8 and 15 checks still observed discovery and proactive headers. The precise transition date is unresolved. Preserve the reports as observations on their respective dates. The manual workflow checks this retirement state separately from positive conformance testing.
 
-## Baseline
+The [last scheduled run](https://github.com/snapsynapse/graceful-boundaries/actions/runs/50906045048) on December 21 at 21:42 UTC failed its previous Level 4 requirement. Its report recorded Level 0, HTTP 410 and HTTP 404. The retirement verifier accepted the saved report. The December 15 observation below remains the last positive result.
+
+## Historical baseline
 
 Reconciled 2026-09-07 against repository commit `fc2d2e20cd04056fa1cb18ec394155722bc8310c`, the public adopter registry, and GitHub issues. There were no open repository issues at that check. Absence of an issue is not evidence that no unregistered implementation exists.
 

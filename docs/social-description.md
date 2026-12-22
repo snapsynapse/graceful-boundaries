@@ -23,7 +23,7 @@ https://gracefulboundaries.dev
 ## LinkedIn
 
 **Post text:**
-Every unclear API response generates follow-up traffic. A bare 429 causes blind retries. When autonomous agents are the caller, the waste compounds -- agents retry faster and probe more systematically.
+A bare 429 can leave an agent guessing. Should it wait, use a cached result or ask for help?
 
 Graceful Boundaries is an open specification (CC-BY-4.0) for how services communicate their operational limits. Three ideas:
 
@@ -31,7 +31,7 @@ Graceful Boundaries is an open specification (CC-BY-4.0) for how services commun
 2. When you do refuse, explain what happened, why, and what to do next (structured refusal)
 3. Offer alternatives -- a cached result, a different endpoint, an upgrade path (constructive guidance)
 
-Four conformance levels from "structured refusal" to "proactive headers on every success response." The checker inspects discovery and proactive headers. Historical examples illustrate all four levels.
+Levels 1 through 4 build from structured refusals to proactive headers. Level 0 and N/A cover services without the required signals or an agentic surface. The checker inspects discovery and proactive headers. Historical examples illustrate all four levels.
 
 Version 1.5 keeps the conformance model stable and adds an npx checker, JSON Schemas, middleware examples, CI gates, an agent compliance suite, and adopter validation tooling.
 

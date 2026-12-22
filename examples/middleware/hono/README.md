@@ -1,6 +1,6 @@
 # Graceful Boundaries for Hono
 
-Drop-in middleware for Hono on Workers, Node, Deno, or Bun. Level 2 conformance out of the box; Level 4 with `proactiveHeaders: true`.
+This example serves discovery, structured rate-limit refusals and proactive headers. Verify your service’s other error paths and guidance before declaring Level 4.
 
 ## Install
 
@@ -59,8 +59,10 @@ app.get("/api/result", (c) => {
 
 ## Verify
 
+Replace: https://your-service.example -> the authorized service origin
+Customize
 ```bash
-npx graceful-boundaries check http://localhost:8787
+npx graceful-boundaries check https://your-service.example
 ```
 
 ## Production notes
@@ -72,4 +74,4 @@ npx graceful-boundaries check http://localhost:8787
   - `trustProxy: 1` (or the number of reverse proxies you run) uses that entry from the right of `X-Forwarded-For`. Entries further left are supplied by the caller and are never used.
 - The in-memory store is for demonstration. It is bounded: expired counters are swept once a minute and at most `maxTrackedKeys` (default 10,000) are kept, with the oldest dropped first. A caller who can rotate through many addresses can therefore reset counters; enforce real limits in a shared store keyed on a network prefix.
 - Every rule in a limit's `limits` array is enforced, each as a per-caller request count over its window. On refusal the response describes the rule with the longest wait. Rule types that mean something other than a request count (cost, concurrency, dedup) need their own enforcement before you publish them.
-- Validate your bodies against the published schemas: https://gracefulboundaries.dev/schema/
+- Check [discovery](https://gracefulboundaries.dev/schema/limits.schema.json), [refusal](https://gracefulboundaries.dev/schema/refusal.schema.json) and [429](https://gracefulboundaries.dev/schema/refusal-429.schema.json) bodies against the published schemas.

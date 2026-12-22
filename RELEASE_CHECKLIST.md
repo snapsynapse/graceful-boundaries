@@ -27,7 +27,7 @@ Run this checklist for every tagged release. The release is incomplete until eve
 - [ ] `.well-known/security.txt` `Expires` is at least 90 days out; refresh it and its contact if not
 - [ ] A version bump changes `package.json`, so update the guide's `run-unit-tests` `exec-sha256`, `applies-to`, and `guide-version` together, then propagate the new guide SHA-256
 - [ ] `assistant-guide.txt` SHA-256 matches `.well-known/assistant-guide.txt` (byte-identical pair)
-- [ ] If `assistant-guide.txt` changed: verify it with a verifier inside its declared `verifier-conformance` range (currently GuideCheck 2.0.x, `guidecheck_cli.py verify assistant-guide.txt`) and confirm Level 3+ pass; record the result in `docs/agentic-surfaces.md`
+- [ ] If `assistant-guide.txt` changed: verify it with a verifier inside its declared `verifier-conformance` range (GuideCheck `>=2.0.0, <3.0.0`, `guidecheck_cli.py verify assistant-guide.txt`) and confirm Level 3+ pass; record the result in `docs/agentic-surfaces.md`
 - [ ] `docs/agentic-surfaces.md` lists every agent-facing surface in this release
 - [ ] `SECURITY-AUDIT.md` reflects any new security considerations introduced
 
@@ -83,4 +83,4 @@ This checklist instantiates the workflow in `LocalBrain/0_Across/Security Harden
 
 Siteline is retired. Historical scans remain dated evidence. Before delivery, run the offline search contract, review the landing page in the designated browser, check local links and compare the generated full text with its sources. Keep unverified browser checks open.
 
-After authorized deployment, verify Pages on the intended commit. Compare the live page, spec, both guides, contact, discovery files, schemas, badges, sitemap and crawler policy with the release. Run `npm run search:production` and verify the published install and reporting links. Review any failure before declaring delivery complete. The repository-specific retirement check does not substitute for deployed-site verification.
+After authorized deployment, verify Pages on the intended commit. Compare the live page, spec, both guides, contact, discovery files, schemas, badges, sitemap and crawler policy with the release. Run `npm run search:production` and verify the published install and reporting links. Review any failure before declaring delivery complete. The repository-specific retirement check does not substitute for deployed-site verification. Check that every installation example on the homepage and in the README resolves to a published package even if Pages deploys before npm. Verify concrete schema file URLs rather than directory paths.

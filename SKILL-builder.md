@@ -14,10 +14,10 @@ description: >
 metadata:
   skill_bundle: graceful-boundaries-builder
   file_role: skill
-  version: 3
+  version: 4
   version_date: 2026-12-21
-  previous_version: 2
-  change_summary: Use the GuideCheck CLI verify command for the assistant guide.
+  previous_version: 3
+  change_summary: Accept zero-second retries and separate passive checks from controlled refusal tests.
   author: PAICE.work PBC (paice.work)
   source: https://gracefulboundaries.dev
 ---
@@ -73,9 +73,9 @@ and framework. Do not introduce new dependencies.
 
 ### Step 2: Determine Target Level
 
-Use this decision tree:
+Choose a target that fits the service.
 
-- **No API or agentic surface?** → Declare N/A (takes 5 minutes)
+- **No API or agentic surface?** → Declare N/A with an empty limits object
 - **API with error responses?** → Level 1 (structured refusal)
 - **API that agents will call?** → Level 2 (add discovery)
 - **Can offer alternatives when refusing?** → Level 3 (constructive guidance)
@@ -97,8 +97,13 @@ function refusalResponse(res, status, fields) {
   const required = ["error", "detail", "why"];
   if (status === 429) required.push("limit", "retryAfterSeconds");
   for (const field of required) {
-    if (!fields[field]) throw new Error(`Missing required field: ${field}`);
+    const value = fields[field];
+    const valid = field === "retryAfterSeconds"
+      ? Number.isInteger(value) && value >= 0
+      : typeof value === "string" && value.trim().length > 0;
+    if (!valid) throw new Error(`Missing or invalid field: ${field}`);
   }
+  if (!/^[a-z0-9_]+$/.test(fields.error)) throw new Error("Invalid error code");
   if (status === 429) {
     res.setHeader("Retry-After", String(fields.retryAfterSeconds));
   }
@@ -138,7 +143,7 @@ refusalResponse(res, 404, {
 refusalResponse(res, 500, {
   error: "internal_error",
   detail: "An unexpected error occurred. Try again shortly.",
-  why: "Transient server errors are typically resolved within seconds.",
+  why: "The service cannot process this request reliably at present.",
   retryAfterSeconds: 30
 });
 ```
@@ -231,12 +236,12 @@ if (rateLimitExceeded) {
 
   // If a cached result exists, point to it
   if (cachedResult) {
-    guidance.cachedResultUrl = `/api/result?id=${resourceId}`;
+    guidance.cachedResultUrl = `/api/result?id=${encodeURIComponent(resourceId)}`;
   }
 
   // If a lighter endpoint can help
   if (alternativeAvailable) {
-    guidance.alternativeEndpoint = `/api/lightweight?id=${resourceId}`;
+    guidance.alternativeEndpoint = `/api/lightweight?id=${encodeURIComponent(resourceId)}`;
   }
 
   // If paid access has higher limits
@@ -262,12 +267,8 @@ if (rateLimitExceeded) {
 return the cached result as a 200 instead of a 429:
 
 ```javascript
-if (alreadyProcessedRecently) {
-  res.json({
-    ...cachedResult,
-    _rescanBlocked: true
-  });
-  return;
+function sendCachedResult(res, cachedResult) {
+  res.json({ ...cachedResult, _rescanBlocked: true });
 }
 ```
 
@@ -308,7 +309,7 @@ addRateLimitHeaders(res, rateCheck);
 res.json(result);
 ```
 
-**Edge runtime variant:**
+**Edge runtime variant**
 
 ```javascript
 function rateLimitHeaders(rateCheck) {
@@ -318,12 +319,14 @@ function rateLimitHeaders(rateCheck) {
   };
 }
 
-return new Response(JSON.stringify(result), {
-  headers: {
-    ...rateLimitHeaders(rateCheck),
-    "Content-Type": "application/json"
-  }
-});
+function successResponse(result, rateCheck) {
+  return new Response(JSON.stringify(result), {
+    headers: {
+      ...rateLimitHeaders(rateCheck),
+      "Content-Type": "application/json"
+    }
+  });
+}
 ```
 
 Update the discovery endpoint `conformance` field to `"level-4"`.
@@ -332,8 +335,8 @@ Update the discovery endpoint `conformance` field to `"level-4"`.
 
 After implementation, check an authorized deployment.
 
-Replace: /path/to/guidecheck -> the absolute path to the GuideCheck 2.0.x checkout
-Replace: https://localhost:3000 -> the service origin to check
+Replace: /path/to/guidecheck -> the absolute path to a trusted GuideCheck checkout in the declared verifier range
+Replace: https://your-service.example -> the authorized service origin to check
 Customize
 ```bash
 # Clone the spec repo if not already available
@@ -344,19 +347,19 @@ cd graceful-boundaries
 python3 /path/to/guidecheck/scripts/guidecheck_cli.py verify assistant-guide.txt
 
 # Check the service
-node evals/check.js https://localhost:3000
-node evals/check.js https://localhost:3000 --json
-node evals/check.js https://localhost:3000 --check-cloaking
+node evals/check.js https://your-service.example
+node evals/check.js https://your-service.example --json
+node evals/check.js https://your-service.example --check-cloaking
 ```
-The checker validates:
+The checker can observe two signals during a passive run.
 - Discovery endpoint is well-formed (Level 2)
 - Proactive headers are present on success responses (Level 4)
-- Level 1 and Level 3 require a 429 response to verify — trigger
-  one manually and check the response body
+
+Validate Level 1 and Level 3 with controlled refusals, including a 429. Check that zero is a valid retry interval and that negative or fractional values fail. Do not force a live service to refuse requests.
 
 ## What This Skill Does NOT Do
 
-- Does not assess live URLs (use the audit skill for that)
+- Leaves a full service assessment to the audit skill
 - Does not introduce external dependencies
 - Does not replace existing error handling that already works — it
   enhances the response format

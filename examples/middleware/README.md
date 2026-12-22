@@ -1,6 +1,6 @@
 # Middleware examples
 
-Copy-paste implementations of Graceful Boundaries for common frameworks. Each is a single dependency-free file that delivers Level 2 conformance (structured 429 refusals + limits discovery endpoint) and reaches Level 4 when proactive headers are enabled.
+Each example provides discovery and structured rate-limit refusals in one file. Cover other error paths in your application, add guidance where applicable and verify that proactive headers reflect actual counters before declaring a level.
 
 | Framework | File | Runtime |
 |---|---|---|
@@ -25,8 +25,10 @@ Copy-paste implementations of Graceful Boundaries for common frameworks. Each is
 
 ## Verify your integration
 
+Replace: https://your-service.example -> the deployed service origin you are authorized to check
+Customize
 ```bash
 npx graceful-boundaries check https://your-service.example
 ```
 
-Achieving Level 1 and Level 3 requires observing a live refusal, which the passive checker cannot trigger; see [CONFORMANCE.md](../../CONFORMANCE.md).
+Use controlled refusal responses to verify Level 1 and Level 3. The passive check cannot establish either. See [CONFORMANCE.md](../../CONFORMANCE.md).

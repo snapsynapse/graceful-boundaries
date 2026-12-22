@@ -1,5 +1,13 @@
 # Graceful Boundaries maintenance record
 
+## December 21, 2026 merge and distribution check
+
+[PR #35](https://github.com/snapsynapse/graceful-boundaries/pull/35) merged as [0bd3296](https://github.com/snapsynapse/graceful-boundaries/commit/0bd32963df61d75ab98dfd98beecff2a17de16c5). Pages deployed that commit. Tests, both CodeQL analyses and Scorecard passed. The Pages build reported a Node 20 deprecation warning for its managed upload step. The repository retirement workflow uses a separate pinned action.
+
+The [final scheduled observation](../docs/adoption-evidence.md#december-21-2026-check) returned Level 0. The default branch now has the manual retirement check. At this checkpoint the site described 1.5.9, GitHub Releases and npm were at 1.5.8, the moving Action tag pointed to 1.5.8 and ClawHub listed 1.5.7. A site update does not publish a package.
+
+The five local assets rebuilt from the merge passed the publisher checks. Any subsequent README or conformance guide edit changes the npm payload. An audit skill edit changes the ClawHub ZIP. Rebuild both from the actual delivery commit and sign a new checksum inventory before release.
+
 ## Local preparation of the final 1.5.9 patch
 
 Prepared on December 21, 2026, on `codex/sunset-preparation` from `79f9396`. The version date is the preparation date. Check the [delivery steps](#conditional-final-patch-plan) and actual provider state before publishing. The prior 1.5.8 delivery record remains authoritative for that version. The patch does not change when the origin restrictions first shipped.
@@ -10,12 +18,12 @@ The local release review covers the 342-test Node suite, standalone FastAPI chec
 
 The project is [Inactive](../INTENT.md). Preserve access to 1.5.8 and the public domain. No new feature, release, registry submission, archive operation or outreach is scheduled. The [roadmap](../docs/roadmap.md) preserves the criteria for reconsidering proposals. Historical entries below describe their own dates.
 
-### What is available
+### Distribution before PR #35
 
 - The [1.5.8 release](https://github.com/snapsynapse/graceful-boundaries/releases/tag/v1.5.8), npm latest and the Action agree. Both remote tags `v1` and `v1.5.8` resolved to `4d26d0050f79f525f7247d2feef3ee2b3ed4a68e`. Pin that commit in CI. The npm tarball matched the downloaded GitHub release tarball byte for byte.
 - The downloaded checksum signature matched the recorded signing key fingerprint and all three files passed SHA-256 verification. The audit ZIP contains only `SKILL.md` and a derived MIT-0 `MANIFEST.yaml` naming the release commit. Use that file for the current skill. ClawHub still listed 1.5.7 as “Clawhub”.
 - The checker limits requests, total runtime, probe count and body size in 1.5.8. [Threat T-1](../SECURITY-AUDIT.md#t-1-the-checker-as-a-client-of-an-untrusted-service) covers hostile responses. The seeded parser tests, regression cases and linear HTML scan shipped. No further spec change is needed for that handoff.
-- [Siteline evidence](../docs/adoption-evidence.md) adds six scheduled reports after November 2. The proposed manual workflow now checks the documented retirement response, retains diagnostic evidence for 90 days and fails on unexpected results. The positive Level 4 gate runs against an offline fixture. The weekly trigger remains live until the workflow change reaches the default branch. Check for intervening runs before delivery. Keep Tests, CodeQL, Scorecard, Dependabot and private vulnerability reporting in place. GitHub confirmed the strict test check, PR requirement, SHA pinning, automated security updates and private reporting.
+- [Siteline evidence](../docs/adoption-evidence.md) adds six scheduled reports after November 2. The proposed manual workflow checks the documented retirement response, retains diagnostic evidence for 90 days and fails on unexpected results. The positive Level 4 gate runs against an offline fixture. The scheduled trigger remained active until the merge. The final run is recorded above. Keep Tests, CodeQL, Scorecard, Dependabot and private vulnerability reporting in place. GitHub confirmed the strict test check, PR requirement, SHA pinning, automated security updates and private reporting.
 
 ### Local checker verification on 2026-12-21
 

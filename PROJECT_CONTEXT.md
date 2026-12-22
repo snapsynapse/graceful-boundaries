@@ -36,8 +36,8 @@ Discernible from README, spec, and docs:
 ## Key URLs
 
 - Canonical site: https://gracefulboundaries.dev/
-- Spec: https://gracefulboundaries.dev/ (and `spec.md` in-repo)
-- Schemas: https://gracefulboundaries.dev/schema/
+- Spec: https://gracefulboundaries.dev/spec.md (and `spec.md` in-repo)
+- Schemas: [discovery](https://gracefulboundaries.dev/schema/limits.schema.json), [refusals](https://gracefulboundaries.dev/schema/refusal.schema.json) and [429 responses](https://gracefulboundaries.dev/schema/refusal-429.schema.json)
 - Assistant guide: https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 - Repo: https://github.com/snapsynapse/graceful-boundaries
 - Retired reference implementation (historical Level 4): https://siteline.to/
@@ -47,7 +47,7 @@ Discernible from README, spec, and docs:
 
 ## Current status
 
-- Spec version **1.5.9** (maintenance release; no normative changes since 1.3/1.4). Pending work is recorded under `CHANGELOG.md` `## Unreleased`.
+- Spec version **1.5.9** is the final planned patch. Check the GitHub release and npm registry before describing a version as published. Pending work is recorded under `CHANGELOG.md` `## Unreleased`.
 - Inactive. Maintenance is discretionary. Verify the working tree and CI for the commit under review.
 - License: **CC-BY-4.0** for the spec/content; MIT for the checker code (`LICENSE-SPEC` / `LICENSE`).
 - Open questions and deferred ideas are tracked in `INTENT.md` and `docs/roadmap.md`.

@@ -1036,7 +1036,7 @@ Source: CONFORMANCE.md (Conformance levels and how the checker confirms them)
 
 # Conformance
 
-Graceful Boundaries defines five conformance levels plus a "no agentic surface" baseline. Each level is independently testable via the eval suite at `evals/`.
+Graceful Boundaries defines five conformance levels plus a "no agentic surface" baseline. The [specification](spec.md) defines the requirements. The CLI reports observable signals. The test suite exercises the reference implementation.
 
 ## Levels
 
@@ -1045,23 +1045,28 @@ Graceful Boundaries defines five conformance levels plus a "no agentic surface" 
 | N/A | No agentic interaction surface — the service does not expose an HTTP API or agentic surface that callers consume programmatically |
 | 0 | Limits exist but are not described per the spec — operational behavior only, no normative response bodies |
 | 1 | All non-success responses include `error`, `detail`, `why`. 429 responses also include `limit` and `retryAfterSeconds`. |
-| 2 | Level 1 + a discoverable limits endpoint at `/.well-known/limits` (or the path advertised in `Link: rel="limits"`) returning a structured limits document |
+| 2 | Level 1 + a structured limits document. The checker tries `/api/limits` and `/.well-known/limits` by default. |
 | 3 | Level 2 + constructive guidance fields where applicable: `cachedResultUrl`, `alternativeEndpoint`, `upgradeUrl`. Guidance MUST be honest (point at working alternatives, not dead ends). |
-| 4 | Level 3 + proactive `RateLimit` headers on success responses, per RFC 9239-equivalent semantics, so callers can adapt before hitting refusal |
+| 4 | Level 3 + proactive `RateLimit` headers on success responses, using the [project convention](spec.md#4-proactive-limit-headers-recommended) |
 
-A higher level subsumes all lower levels. A Level 3 service is also Level 2, 1, and not N/A.
+Levels 1 through 4 are cumulative. N/A is a separate declaration.
 
 ## Verifier
 
-The reference verifier is `evals/check.js`. Run against any HTTPS service:
+The reference checker is [evals/check.js](evals/check.js). Run it from the repository root.
 
+Replace: https://your-service.example -> a service origin you are authorized to check
+Replace: /custom-limits -> its discovery path if it differs from the default paths
+Customize
 ```bash
-node evals/check.js https://example.com
-node evals/check.js https://example.com --json
-node evals/check.js https://example.com --limits-path /custom-limits
+node evals/check.js https://your-service.example
+node evals/check.js https://your-service.example --json
+node evals/check.js https://your-service.example --limits-path /custom-limits
 ```
 
-A passing run reports the highest level the service satisfies. The verifier is the conformance target — any implementation passing the eval suite is conformant.
+A passive result of 2 indicates well-formed discovery. A result of 4 adds observed proactive headers. Neither establishes the behavior of refusal responses. Check Levels 1 and 3 separately using operator-provided responses or controlled fixtures. Do not force a live refusal.
+
+A consistent `not-applicable` declaration has an empty limits object. Level 0 means the reachable target did not demonstrate valid discovery. An unreachable service or cross-origin discovery redirect gets no level and exit code 3. A `--min-level` gate compares the passive result with the requested minimum.
 
 ## Test suite
 
@@ -1099,7 +1104,7 @@ The test expects passive Level 4 and no observed refusal. It does not establish 
 
 ## Independent verifiers
 
-Anyone may build a conformant verifier. The eval suite is the agreement target. The hosted verifier at https://gracefulboundaries.dev/ is published for convenience and MUST NOT be treated as the only authoritative implementation.
+Anyone may build an independent verifier. Compare its results with the [specification](spec.md) and the shared fixtures in [evals](evals/). The [project site](https://gracefulboundaries.dev/) documents how to run the checker locally.
 
 ## What conformance does not assert
 
@@ -1171,9 +1176,14 @@ function refusalResponse(res, status, fields) {
   if (status === 429) required.push("limit", "retryAfterSeconds");
 
   for (const field of required) {
-    if (!fields[field]) throw new Error(`Missing required field: ${field}`);
+    const value = fields[field];
+    const valid = field === "retryAfterSeconds"
+      ? Number.isInteger(value) && value >= 0
+      : typeof value === "string" && value.trim().length > 0;
+    if (!valid) throw new Error(`Missing or invalid field: ${field}`);
   }
 
+  if (!/^[a-z0-9_]+$/.test(fields.error)) throw new Error("Invalid error code");
   if (status === 429) {
     res.setHeader("Retry-After", String(fields.retryAfterSeconds));
   }
@@ -1221,15 +1231,15 @@ refusalResponse(res, 400, {
 // 404 — Not found
 refusalResponse(res, 404, {
   error: "not_found",
-  detail: "No user exists with ID 12345.",
-  why: "User records are permanent. If a user was never created, this ID is invalid."
+  detail: "Check the identifier and your access to the resource.",
+  why: "Only resources available to this caller can be returned."
 });
 
 // 500 — Internal error
 refusalResponse(res, 500, {
   error: "internal_error",
-  detail: "The database connection pool is exhausted. This is usually transient.",
-  why: "The storage backend is under heavy load.",
+  detail: "The service cannot complete the request. Try again in 30 seconds.",
+  why: "The service is temporarily unable to process requests.",
   retryAfterSeconds: 30
 });
 ```
@@ -1359,12 +1369,12 @@ if (rateLimitExceeded) {
 
   // Prefer cached result if available
   if (cachedResult) {
-    guidance.cachedResultUrl = `/api/result?id=${resourceId}`;
+    guidance.cachedResultUrl = `/api/result?id=${encodeURIComponent(resourceId)}`;
   }
 
   // Offer alternative endpoint if applicable
   if (alternativeAvailable) {
-    guidance.alternativeEndpoint = `/api/lightweight-result?id=${resourceId}`;
+    guidance.alternativeEndpoint = `/api/lightweight-result?id=${encodeURIComponent(resourceId)}`;
   }
 
   // Always include human fallback
@@ -1442,13 +1452,14 @@ function rateLimitHeaders(rateCheck) {
   };
 }
 
-// Edge runtime
-return new Response(JSON.stringify(result), {
-  headers: {
-    ...rateLimitHeaders(rateCheck),
-    "Content-Type": "application/json"
-  }
-});
+function successResponse(result, rateCheck) {
+  return new Response(JSON.stringify(result), {
+    headers: {
+      ...rateLimitHeaders(rateCheck),
+      "Content-Type": "application/json"
+    }
+  });
+}
 ```
 
 ### Step 3: Update your conformance declaration
@@ -1461,29 +1472,33 @@ return new Response(JSON.stringify(result), {
 
 ## Verifying your implementation
 
-Run the conformance checker against your service:
+Run the checker from the repository root. It observes discovery and proactive headers. Test refusal bodies separately with controlled examples.
 
+Replace: https://your-service.example -> a service origin you are authorized to check
+Customize
 ```bash
 # Basic check
-node evals/check.js https://your-service.com
+node evals/check.js https://your-service.example
 
 # Custom limits endpoint path
-node evals/check.js https://your-service.com --limits-path /.well-known/limits
+node evals/check.js https://your-service.example --limits-path /.well-known/limits
 
 # Machine-readable output
-node evals/check.js https://your-service.com --json
+node evals/check.js https://your-service.example --json
 ```
 
-Run the unit tests to validate response format correctness:
+Run the repository tests to check the reference examples and validators.
 
+Literal
 ```bash
 npm test
 ```
 
-If you use an AI assistant to adapt these examples, review and verify this repository's GuideCheck guide first:
+Fetch the contributor guide for review and verify it with [GuideCheck](https://guidecheck.org/verify) before asking an assistant to follow it.
 
+Literal
 ```bash
-curl -s https://gracefulboundaries.dev/.well-known/assistant-guide.txt
+curl -fsS https://gracefulboundaries.dev/.well-known/assistant-guide.txt
 ```
 
 The guide is a bounded assistant-facing instruction surface for contributor and implementation work. GuideCheck conformance is not a safety claim; read the guide before authorizing an assistant to follow it.
@@ -1600,8 +1615,12 @@ Graceful Boundaries requires `application/json` for API error responses. `applic
 
 ## Validation
 
-The published [JSON Schemas](https://gracefulboundaries.dev/schema/) set `additionalProperties: true`, so problem-details members (`type`, `title`, `status`, `instance`) pass through validation untouched. Validate your 429 body shapes against `refusal-429.schema.json` and everything else against `refusal.schema.json`; then run the checker for origin-aware SC-6 URL safety and conformance.
+Use the [base refusal schema](https://gracefulboundaries.dev/schema/refusal.schema.json) for non-429 errors. The [429 schema](https://gracefulboundaries.dev/schema/refusal-429.schema.json) references that base and requires two additional members. Register both schemas by their `$id` in an offline validator. Problem Details members such as `type`, `title`, `status` and `instance` are permitted. Check guidance URLs separately against the service origin (SC-6).
 
+The CLI checks discovery and proactive headers. Use controlled refusal examples to verify the response bodies.
+
+Replace: https://your-service.example -> the service origin you are authorized to check
+Customize
 ```bash
 npx graceful-boundaries check https://your-service.example
 ```
